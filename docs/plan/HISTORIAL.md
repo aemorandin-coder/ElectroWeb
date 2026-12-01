@@ -1,10 +1,26 @@
 # Historial de subidas y detalle por tarea
 
-> **Registro, no lista de pendientes.** Todo lo de este archivo está en producción desde la fecha de su título (producción: versión `v1.0.0-rc.124`, comprobada el 24/11/2026).
+> **Registro, no lista de pendientes.** Todo lo de este archivo está en producción desde la fecha de su título (producción: versión `v1.0.0-rc.125`, comprobada el 01/12/2026).
 > Lo que falta por subir y por hacer está en [`SIGUIENTE.md`](./SIGUIENTE.md). Cómo se sube y cómo se prueba, en [`OPERACION.md`](./OPERACION.md). El plan completo, en [`PLAN.md`](./PLAN.md).
 > Cada bloque conserva el SQL que se aplicó y las pruebas que se dieron entonces: sirven para repetir una comprobación o para saber qué cambió en la base. Lo más nuevo va arriba.
 > De antes del 29/09 no hay bloque aquí: el detalle está en el `estado/C-XX.md` de cada tarea.
 
+
+## 01/12 · G-78: Productos 2.0 (stock/precio directo, Kardex, editor por pestañas, edición en lote, carga .json y retiro SADES) (de rc.124 a `v1.0.0-rc.125`)
+Subida a producción por SSH (`ssh electroshop`, respaldo previo `~/respaldo-antes-rc125.dump` de `1.5M`, `npx prisma db push --skip-generate --accept-data-loss=false` tras verificar SQL 100 % aditivo y `bash scripts/deploy.sh --sin-pull`). Comprobada en el servidor y desde fuera el 01/12/2026 (`git describe --tags` `v1.0.0-rc.125`, PM2 `electroshop` `online` en `.next-a` sobre `127.0.0.1:3000` sin errores posteriores al reinicio, `https://electroshopve.com/` responde `200`, `/productos` responde `200` también para bots `facebookexternalhit/1.1` y `WhatsApp/2.24`, `/api/settings/public` `200`, `/admin/products` `307`, `/api/admin/products/inexistente/stock` `401` y `/api/webhooks/sades` `404` confirmando el retiro de SADES).
+
+**Falta que el equipo lo confirme** (`SIGUIENTE.md`, "Por confirmar de rc.125"): revisar stock/precio directo y Kardex desde la lista, editor directo por pestañas (`FichaProducto`) y compuerta al publicar, creación en 4 pasos, Edición en lote por vistas con `Antes → Después`, `Importar (.json)` en 4 pasos y filtros compactos en escritorio y móvil (`360 px`).
+
+### El bloque que se subió: `v1.0.0-rc.125` (G-78)
+- **Commit:** `bae94b10` (merge de `gemini/G-78` `[5f0b4ebb]`, etiqueta `v1.0.0-rc.125`).
+- **G-78 · Productos 2.0 (`Productos 2.0.0`, `Marco del panel 1.24.2`, `Órdenes y pagos 1.9.2`, `Cotizaciones 1.6.1`):**
+  - Ajuste rápido de stock (`+/−` atómico o `Conteo exacto` con OCC y validación de apartados `409`) y precio directo desde la lista (`CeldaStockDirecto`, `CeldaPrecioDirecto`) + historial **Kardex** por producto (`KardexProducto`, `/api/admin/products/[id]/stock`) alimentado desde un motor central (`lib/inventario/stock.ts`, `lib/inventario/devolver-stock.ts`).
+  - Editor directo por pestañas en `/admin/products/[id]` (`FichaProducto`, `useEditorProducto.ts`) con guardado `PATCH` diferencial, edición puntual sin bloquear productos ya publicados, compuerta `validarParaPublicar` (`422` + `ModalCompletarPublicacion`) y confirmación `Antes → Después`.
+  - Alta de producto en 4 pasos (`ProductWizard`) con selector `Físico / Digital` inline, subida de fotos visible en móvil (sin `"Agregar por URL"`) y SEO plegable.
+  - Nueva **Edición en lote** en 3 vistas (`Precios y stock`, `Peso y medidas`, `Marca y categoría`) con navegación `Tab`/`Enter`, confirmación `Antes → Después`, guardado parcial fila por fila, protección para `DIGITAL` y papelera/restauración en lote (`/api/admin/products/papelera/lote`).
+  - `Importar (.json)` guiado en 4 pasos (`herramientas-claras`), filtros compactos (`Filtros.tsx`, `products/page.tsx`) y eliminación de los 7 archivos de SADES / ElectroCaja (integración con L2 Go en tarea aparte). En `lib/auth.ts`, la omisión del 2FA quedó restringida únicamente a `process.env.NODE_ENV === 'development'` (en producción sigue siendo 100 % obligatorio).
+- **SQL aditivo aplicado** (cero `DROP` y cero `ALTER ... TYPE`, sin variables de entorno nuevas ni cron): enum `StockMovementReason`, tabla `stock_movements` (`[productId, createdAt DESC]` + FK `ON DELETE CASCADE` a `products`) y 4 índices compuestos en `products` (`[deletedAt, status, createdAt]`, `[deletedAt, status, stock]`, `[deletedAt, supplierId]`, `[deletedAt, updatedAt]`).
+- **Vuelta atrás** (si hiciera falta, en la terminal del servidor): `cd /var/www/electroshopve && git reset --hard v1.0.0-rc.124 && npm install && bash scripts/deploy.sh --sin-pull` (la tabla e índices aditivos no afectan a `rc.124`).
 
 ## 24/11 · G-76 y G-76b: Contabilidad 2.0 (Hub Unificado, SNAT/2026/00093, Forma 99030) y Guía visual PDF/panel (de rc.122 a `v1.0.0-rc.124`)
 Subida a producción por SSH (`ssh electroshop`, respaldo previo `~/respaldo-antes-rc124.dump`, `npx prisma db push --skip-generate --accept-data-loss=false` tras verificar diff 100 % aditivo y `bash scripts/deploy.sh --sin-pull`), más instalación y prueba en vivo del cron `/home/luami/cron-contabilidad.sh` (`0 12 * * *`). Comprobada en el servidor y desde fuera el 24/11/2026 (`git describe --tags` `v1.0.0-rc.124`, PM2 `electroshop` `online` en `.next-b` sobre `127.0.0.1:3000` sin errores nuevos, `https://electroshopve.com/` responde `HTTP/2 200`, guarda de versión `/categorias` `204`, `/admin/contabilidad` anónimo `307`, `/api/admin/contabilidad/guia-pdf` anónimo `401`, `/api/cron/contabilidad` `401` sin token y `200` con token devolviendo `{"revisadas":4,"avisos":0,"contingenciasPendientes":0}`).

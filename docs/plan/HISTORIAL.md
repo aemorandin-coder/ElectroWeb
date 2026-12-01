@@ -1,9 +1,19 @@
 # Historial de subidas y detalle por tarea
 
-> **Registro, no lista de pendientes.** Todo lo de este archivo está en producción desde la fecha de su título (producción: versión `v1.0.0-rc.126`, comprobada el 01/12/2026).
+> **Registro, no lista de pendientes.** Todo lo de este archivo está en producción desde la fecha de su título (producción: versión `v1.0.0-rc.127`, comprobada el 01/12/2026).
 > Lo que falta por subir y por hacer está en [`SIGUIENTE.md`](./SIGUIENTE.md). Cómo se sube y cómo se prueba, en [`OPERACION.md`](./OPERACION.md). El plan completo, en [`PLAN.md`](./PLAN.md).
 > Cada bloque conserva el SQL que se aplicó y las pruebas que se dieron entonces: sirven para repetir una comprobación o para saber qué cambió en la base. Lo más nuevo va arriba.
 > De antes del 29/09 no hay bloque aquí: el detalle está en el `estado/C-XX.md` de cada tarea.
+
+
+## 01/12 · G-79b: Departamento adaptable a todo el ancho y cuadrícula uniforme en `/categorias` (de rc.126 a `v1.0.0-rc.127`)
+Subida a producción por SSH (`ssh electroshop`, `git pull --ff-only` y `bash scripts/deploy.sh --sin-pull`, sin cambios de base de datos, variables ni cron). Comprobada en el servidor y desde fuera el 01/12/2026 (`git describe --tags` `v1.0.0-rc.127`, PM2 `electroshop` `online` en `.next-a` sobre `127.0.0.1:3000`, `https://electroshopve.com/categorias` `200` sirviendo `Ver todo Ferretería` y `xl:grid-cols-4`, y guarda de versión C-203 `204`).
+
+### El bloque que se subió: `v1.0.0-rc.127` (G-79b)
+- **Commit:** `7c99a38b` (merge de `gemini/G-79b` `[6dc3197b]`, etiqueta `v1.0.0-rc.127`).
+- **G-79b · Departamento adaptable (`Tienda 1.28.1`, `app/categorias/CategoriasClient.tsx`):** con 1 solo departamento (*Ferretería*), cambia el título a *Departamento* y ocupa el 100 % del ancho alineado con *Tecnología y digital* (presentación a la izquierda + cuadrícula pareja `2×4` en `1440 px` a la derecha, `4×2` en `768–1024 px` y `1` columna en `360 px`); con 2 o más departamentos pasa automáticamente a 2 columnas simétricas con subcategorías en cuadrícula interna de 2 columnas.
+- **SQL aplicado:** ninguno.
+- **Vuelta atrás** (si hiciera falta, en la terminal del servidor): `cd /var/www/electroshopve && git reset --hard v1.0.0-rc.126 && npm install && bash scripts/deploy.sh --sin-pull`.
 
 
 ## 01/12 · G-79: Categorías 2.0 (visibilidad automática, árbol, editor directo, fusión 308, orden manual y 2 niveles) (de rc.125 a `v1.0.0-rc.126`)

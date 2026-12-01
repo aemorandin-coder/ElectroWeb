@@ -1,4 +1,4 @@
-# Lo de ahora (actualizado 2026-12-01 · producción en 1.0.0-rc.126 — sin deploy pendiente)
+# Lo de ahora (actualizado 2026-12-01 · producción en 1.0.0-rc.127 — sin deploy pendiente)
 
 > Solo lo vigente. El plan completo, la lista de pendientes y las decisiones están en [`PLAN.md`](./PLAN.md) (§5 y §7). Cómo se sube y cómo se prueba, en [`OPERACION.md`](./OPERACION.md). Lo ya subido, con su SQL y sus pruebas, en [`HISTORIAL.md`](./HISTORIAL.md).
 > Las referencias viejas a "`SIGUIENTE.md` §N" que quedan en los estados son de antes del 01/10: el deploy y los datos para Claude pasaron a `OPERACION.md`, las decisiones a `PLAN.md` §7 y los bloques de deploy a `HISTORIAL.md`.
@@ -586,10 +586,10 @@
 - **Gemini:** sin ronda abierta. Su carpeta (`../ElectroShopVe-gemini`) volvió el 15/11 con la rama `gemini/maqueta-5-redisenos`: una maqueta de cinco rediseños (`maquetas/propuesta-5-redisenos`). **El equipo la descartó el 16/11** ("lo de Gemini no va"): no se revisa ni se fusiona.
 
 ## 2. Deploy pendiente
-No hay deploy pendiente (producción al día en **`v1.0.0-rc.126`** / `dac5f91d`, comprobada el 01/12/2026; bloque movido a `HISTORIAL.md`).
+No hay deploy pendiente (producción al día en **`v1.0.0-rc.127`** / `7c99a38b`, comprobada el 01/12/2026; bloque movido a `HISTORIAL.md`).
 
-### Por confirmar de rc.126 (G-79; unos 5 minutos)
-Ya en producción (`1.0.0-rc.126|dac5f91d`). Recargar el panel con `Ctrl+R` y revisar en escritorio y teléfono (`360 px`):
+### Por confirmar de rc.126 y rc.127 (G-79 y G-79b; unos 5 minutos)
+Ya en producción (`1.0.0-rc.127|7c99a38b`). Recargar el panel con `Ctrl+R` y revisar en escritorio y teléfono (`360 px`):
 1. **Árbol y visibilidad real (`/admin/categories`):** comprobar los filtros (`Todas`, `En tienda`, `Ocultas`, `Departamentos`), el buscador sin acentos, el reordenamiento `Subir`/`Bajar`, la hoja modal de detalle en `360 px` y el acceso directo `"Agregar producto aquí"`.
 2. **Creación en 2 pasos, edición directa y fusión 308 (`/admin/categories/nueva` y `/admin/categories/[id]`):** probar el selector de íconos por rubros, el editor en 1 pantalla con vista previa y modal `Antes → Después`, y la opción `"Eliminar o fusionar…"` con redirección `308`.
 3. **Tienda pública (`/categorias` y categorías padre con subcategorías):** confirmar que las categorías con `0` publicados no salen en `/categorias`, que los departamentos y categorías de Tecnología muestran chips de subcategorías + filtro lateral jerárquico y que buscar por nombre de categoría padre encuentra sus subcategorías.

@@ -3,25 +3,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCargarAlMontar } from '@/lib/hooks/useCargarAlMontar';
 
-// C-169: borrador automático en el navegador. Quien edita un formulario largo no pierde su trabajo si la pestaña se recarga, se
-// cierra o el recurso desaparece (otro administrador lo borró). Vive en `localStorage` de ESTE navegador y de esta persona
-// (la clave lleva su id); nunca sale a la red. Todo con try/catch: en modo privado o con el almacenamiento lleno, simplemente no hay borrador.
-
+// G-78 / C-169: borrador automático en el navegador con `schemaVersion` y mezcla de valores por defecto.
 const PREFIJO = 'es:borrador:';
 const ESPERA_MS = 2_000;
 const CADUCA_MS = 7 * 24 * 3_600_000;
 
 export interface BorradorGuardado<T> {
-  /** Lo que la persona tenía escrito */
+  schemaVersion?: number;
   datos: T;
-  /** El formulario tal como estaba cuando lo abrió (para combinar si otra persona cambió algo mientras tanto) */
   base: T;
-  /** `updatedAt` del recurso cuando lo abrió */
   baseVersion: string | null;
   guardadoEn: string;
 }
 
-function leer<T>(clave: string): BorradorGuardado<T> | null {
+function mezclarConDefaults<T>(valor: T, defaults?: T): T {
+  if (!defaults || !valor || typeof valor !== 'object' || Array.isArray(valor)) return valor;
+  return { ...defaults, ...valor };
+}
+
+function leer<T>(clave: string, schemaVersion?: number, defaults?: T): BorradorGuardado<T> | null {
   try {
     const crudo = localStorage.getItem(PREFIJO + clave);
     if (!crudo) return null;
@@ -30,31 +30,37 @@ function leer<T>(clave: string): BorradorGuardado<T> | null {
       localStorage.removeItem(PREFIJO + clave);
       return null;
     }
-    return borrador;
+    if (schemaVersion !== undefined && borrador.schemaVersion !== schemaVersion) {
+      localStorage.removeItem(PREFIJO + clave);
+      return null;
+    }
+    return {
+      ...borrador,
+      datos: mezclarConDefaults(borrador.datos, defaults),
+      base: mezclarConDefaults(borrador.base, defaults),
+    };
   } catch {
     return null;
   }
 }
 
 interface Opciones<T> {
-  /** `product:<id>`, `product:nuevo`… con la persona al final. Null = apagado (todavía no se sabe quién es o qué se edita) */
   clave: string | null;
-  /** El formulario como está ahora */
   datos: T | null;
-  /** El formulario como se abrió */
   base: T | null;
   baseVersion: string | null;
-  /** Hay cambios sin guardar. Solo entonces se guarda el borrador y se avisa al cerrar la pestaña */
   sucio: boolean;
+  schemaVersion?: number;
+  defaults?: T;
 }
 
-export function useBorradorLocal<T>({ clave, datos, base, baseVersion, sucio }: Opciones<T>) {
+export function useBorradorLocal<T>({ clave, datos, base, baseVersion, sucio, schemaVersion, defaults }: Opciones<T>) {
   const [guardado, setGuardado] = useState<BorradorGuardado<T> | null>(null);
-  // El que había al abrir: solo se ofrece, no se aplica solo
+
   useCargarAlMontar(() => {
-    setGuardado(clave ? leer<T>(clave) : null);
-  }, [clave]);
-  // Mientras haya uno viejo por decidir (recuperar o descartar) distinto de lo que hay en pantalla, no se escribe encima
+    setGuardado(clave ? leer<T>(clave, schemaVersion, defaults) : null);
+  }, [clave, schemaVersion]);
+
   const borrador = guardado !== null && JSON.stringify(guardado.datos) !== JSON.stringify(datos) ? guardado : null;
   const pendiente = borrador !== null;
 
@@ -63,21 +69,25 @@ export function useBorradorLocal<T>({ clave, datos, base, baseVersion, sucio }: 
     ultimo.current = { datos, base, baseVersion };
   });
 
-  // Guardar 2 s después del último cambio
   useEffect(() => {
     if (!clave || !sucio || pendiente || !datos || !base) return;
     const temporizador = setTimeout(() => {
       try {
-        const nuevo: BorradorGuardado<T> = { datos, base, baseVersion, guardadoEn: new Date().toISOString() };
+        const nuevo: BorradorGuardado<T> = {
+          ...(schemaVersion !== undefined ? { schemaVersion } : {}),
+          datos,
+          base,
+          baseVersion,
+          guardadoEn: new Date().toISOString(),
+        };
         localStorage.setItem(PREFIJO + clave, JSON.stringify(nuevo));
       } catch {
-        // Sin almacenamiento: no hay borrador
+        // Sin almacenamiento disponible
       }
     }, ESPERA_MS);
     return () => clearTimeout(temporizador);
-  }, [clave, sucio, pendiente, datos, base, baseVersion]);
+  }, [clave, sucio, pendiente, datos, base, baseVersion, schemaVersion]);
 
-  // Cerrar o recargar la pestaña con cambios sin guardar: el navegador pregunta
   useEffect(() => {
     if (!sucio) return;
     const aviso = (evento: BeforeUnloadEvent) => {
@@ -96,12 +106,10 @@ export function useBorradorLocal<T>({ clave, datos, base, baseVersion, sucio }: 
     }
   }, [clave]);
 
-  /** Se guardó con éxito (o se descartó): el borrador ya no sirve */
   const limpiar = useCallback(() => {
     quitar();
     setGuardado(null);
   }, [quitar]);
 
-  /** `borrador` solo viene lleno cuando hay uno guardado distinto de lo que se ve: es el que se ofrece recuperar */
   return { borrador, limpiar };
 }

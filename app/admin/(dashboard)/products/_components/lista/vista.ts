@@ -1,7 +1,7 @@
 // C-187: la vista de la lista de productos (pestaña, filtro, categoría y búsqueda) vive en la dirección. El editor vuelve a
 // la misma vista al guardar: antes volvía siempre a "Todos", sin la búsqueda, y había que filtrar otra vez cada vez.
 
-export type Pestana = 'local' | 'sades' | 'papelera';
+export type Pestana = 'local' | 'papelera';
 
 const CLAVE = 'admin:productos:vista';
 const BASE = '/admin/products';

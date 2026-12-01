@@ -58,7 +58,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         // C-210: la copia nunca salió a la tienda
         publishedAt: null,
         isFeatured: false,
-        stock: 0,
+        stock: original.productType === 'DIGITAL' ? 999 : 0,
       },
     });
     if (digitalVariants.length > 0) {

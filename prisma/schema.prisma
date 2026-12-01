@@ -408,15 +408,57 @@ model Product {
   digitalVariants DigitalVariant[]
   /// C-297: las semanas en que fue el producto estrella del sorteo
   estrellasSorteo EstrellaSorteo[]
+  /// G-78: historial de movimientos de inventario (Kardex)
+  stockMovements StockMovement[]
 
   @@index([deletedAt])
   // C-196: la lista del panel por páginas (estado, categoría, lo más nuevo) con miles de productos
   @@index([status])
   @@index([categoryId])
   @@index([createdAt])
+  // G-78: índices compuestos para filtros y ordenamientos del catálogo
+  @@index([deletedAt, status, createdAt])
+  @@index([deletedAt, status, stock])
+  @@index([deletedAt, supplierId])
+  @@index([deletedAt, updatedAt])
   // C-196: un código del proveedor es un solo producto (sin proveedor o sin código no cuenta: NULL no choca)
   @@unique([supplierId, supplierSku])
   @@map("products")
+}
+
+enum StockMovementReason {
+  ORDER_PAID
+  ORDER_CANCELLED
+  QUOTE_APPROVED
+  QUOTE_CLOSED
+  ADMIN_DELTA
+  ADMIN_SET
+  ADMIN_EDIT
+  BULK_EDIT
+  SUPPLIER_SYNC
+  SUPPLIER_OUT_OF_LIST
+  DIGITAL_CODE_POOL
+  INITIAL_STOCK
+}
+
+/// G-78: cada entrada o salida de inventario físico (Kardex) en la misma transacción del cambio.
+model StockMovement {
+  id          String              @id @default(cuid())
+  productId   String
+  product     Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  delta       Int
+  stockBefore Int
+  stockAfter  Int
+  reason      StockMovementReason
+  actorId     String?
+  actorName   String?
+  orderId     String?
+  quoteId     String?
+  note        String?
+  createdAt   DateTime            @default(now())
+
+  @@index([productId, createdAt(sort: Desc)])
+  @@map("stock_movements")
 }
 
 enum ProductType {

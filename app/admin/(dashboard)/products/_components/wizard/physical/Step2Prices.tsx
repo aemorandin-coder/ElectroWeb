@@ -1,6 +1,7 @@
 'use client';
 
 import { useSession } from 'next-auth/react';
+import CampoUnidad from '@/components/admin/CampoUnidad';
 import { IconoAdvertencia, IconoEnvio, IconoInfo } from '@/components/iconos';
 import { useSettings } from '@/contexts/SettingsContext';
 import { formatUSD } from '@/lib/currency';
@@ -34,9 +35,17 @@ function Monto({ id, value, onChange, error, placeholder = '0,00', hint }: {
   );
 }
 
-export default function PhysicalStep2Prices({ data, onChange, errors }: StepProps) {
+export interface Step2PricesProps extends StepProps {
+  /** G-78: el editor directo muestra Precio/Stock en General y Envío en su propia pestaña */
+  secciones?: { precio?: boolean; stock?: boolean; envio?: boolean };
+}
+
+export default function PhysicalStep2Prices({ data, onChange, errors, secciones }: Step2PricesProps) {
   const { settings } = useSettings();
   const { data: session } = useSession();
+  const verPrecio = secciones?.precio ?? true;
+  const verStock = secciones?.stock ?? true;
+  const verEnvio = secciones?.envio ?? true;
   const iva = settings?.taxEnabled ? settings.taxPercent : 0;
   const precio = leerNumero(data.priceUSD);
   const costo = leerNumero(data.costPerItem);
@@ -48,14 +57,24 @@ export default function PhysicalStep2Prices({ data, onChange, errors }: StepProp
   // El aviso del tope es solo para el dueño (decisión D7 de C-120)
   const pasaDelTope = session?.user?.role === 'SUPER_ADMIN' && margen !== null && margen > MARGEN_SUGERIDO + 0.05;
 
+  const titulo = !verPrecio && verEnvio
+    ? 'Envío y medidas'
+    : verPrecio && !verEnvio
+      ? (verStock ? 'Precio y stock' : 'Precios y proveedor')
+      : 'Precio, stock y envío';
+  const subtitulo = !verPrecio && verEnvio
+    ? 'Peso y medidas reales de la caja para calcular embalaje y flete en ZOOM o MRW.'
+    : 'En dólares. Puedes escribir 49,90 o 49.90.';
+
   return (
     <div className="space-y-5">
       <div>
-        <h2 className={wizardSectionTitle}>Precio, stock y envío</h2>
-        <p className={wizardSectionHelp}>En dólares. Puedes escribir 49,90 o 49.90.</p>
+        <h2 className={wizardSectionTitle}>{titulo}</h2>
+        <p className={wizardSectionHelp}>{subtitulo}</p>
       </div>
 
-      <Seccion id="sec-precios" titulo="Precio">
+      {verPrecio && (
+        <Seccion id="sec-precios" titulo="Precio">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <ProveedorCampos data={data} onChange={onChange} errors={errors} />
           <Campo id="p-costo" label="Costo" error={errors.costPerItem} hint="Lo que te cuesta puesto en la tienda. Solo lo ve el equipo">
@@ -118,125 +137,133 @@ export default function PhysicalStep2Prices({ data, onChange, errors }: StepProp
             </span>
           </p>
         )}
-      </Seccion>
+        </Seccion>
+      )}
 
-      <Seccion id="sec-stock" titulo="Stock">
-        <Campo id="p-stock" label="Unidades disponibles" required error={errors.stock} className="max-w-48">
-          <input
-            {...controlDe('p-stock', errors.stock)}
-            type="text"
-            inputMode="numeric"
-            value={data.stock}
-            onChange={(e) => onChange({ stock: e.target.value.replace(/\D/g, '') })}
-            className={`${wizardInput(Boolean(errors.stock))} tabular-nums`}
-          />
-        </Campo>
-      </Seccion>
+      {verStock && (
+        <Seccion id="sec-stock" titulo="Stock">
+          <Campo id="p-stock" label="Unidades disponibles" required error={errors.stock} className="max-w-48">
+            <input
+              {...controlDe('p-stock', errors.stock)}
+              type="text"
+              inputMode="numeric"
+              value={data.stock}
+              onChange={(e) => onChange({ stock: e.target.value.replace(/\D/g, '') })}
+              className={`${wizardInput(Boolean(errors.stock))} tabular-nums`}
+            />
+          </Campo>
+        </Seccion>
+      )}
 
-      <Seccion
-        id="sec-envio"
-        titulo="Envío"
-        ayuda={(
-          <span className="inline-flex items-start gap-1.5">
-            <IconoInfo className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-            ZOOM o MRW con cobro a destino: con el peso y las medidas la tienda elige el empaque, cobra su embalaje y muestra la tarifa de referencia.
-          </span>
-        )}
-      >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[10rem_1fr]">
-          <Campo id="p-peso" label="Peso" required error={errors.weightKg}>
-            <div className="relative">
-              <input
-                {...controlDe('p-peso', errors.weightKg)}
+      {verEnvio && (
+        <Seccion
+          id="sec-envio"
+          titulo="Envío"
+          ayuda={(
+            <span className="inline-flex items-start gap-1.5">
+              <IconoInfo className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+              ZOOM o MRW con cobro a destino: con el peso y las medidas la tienda elige el empaque, cobra su embalaje y muestra la tarifa de referencia.
+            </span>
+          )}
+        >
+          <div className="space-y-4">
+            <Campo id="p-peso" label="Peso con empaque" required error={errors.weightKg} hint="Cuenta la caja y el relleno">
+              <CampoUnidad
+                {...controlDe('p-peso', errors.weightKg, 'hint')}
                 type="text"
                 inputMode="decimal"
+                unidad="kg"
+                invalido={Boolean(errors.weightKg)}
                 value={data.weightKg}
                 onChange={(e) => onChange({ weightKg: e.target.value.replace(/[^\d.,]/g, ''), medidasEstimadas: false })}
                 placeholder="0,5"
-                className={`${wizardInput(Boolean(errors.weightKg))} pr-10 tabular-nums`}
+                className="w-36"
               />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted" aria-hidden="true">kg</span>
-            </div>
-          </Campo>
-          <fieldset className="min-w-0">
-            <legend className="mb-1.5 block text-sm font-semibold text-ink">
-              Medidas de la caja <span className="font-normal text-muted">(cm)</span><span className="text-deal" aria-hidden="true"> *</span>
-            </legend>
-            <div className="grid grid-cols-3 gap-2">
-              {([['dimensionLength', 'Largo'], ['dimensionWidth', 'Ancho'], ['dimensionHeight', 'Alto']] as const).map(([field, lbl]) => (
-                <label key={field} className="min-w-0">
-                  <span className="sr-only">{lbl} en cm</span>
+            </Campo>
+            <fieldset className="min-w-0">
+              <legend className="mb-1.5 block text-sm font-semibold text-ink">
+                Medidas de la caja <span className="font-normal text-muted">(cm)</span><span className="text-deal" aria-hidden="true"> *</span>
+              </legend>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {([['dimensionLength', 'Largo'], ['dimensionWidth', 'Ancho'], ['dimensionHeight', 'Alto']] as const).map(([field, lbl]) => (
+                  <div key={field} className="min-w-0">
+                    <label htmlFor={`p-${field}`} className="mb-1 block text-xs font-medium text-ink-soft">
+                      {lbl}
+                    </label>
+                    <CampoUnidad
+                      id={`p-${field}`}
+                      type="text"
+                      inputMode="decimal"
+                      unidad="cm"
+                      invalido={Boolean(errors.dimensions)}
+                      aria-describedby={errors.dimensions ? 'p-medidas-error' : undefined}
+                      value={data[field]}
+                      onChange={(e) => onChange({ [field]: e.target.value.replace(/[^\d.,]/g, ''), medidasEstimadas: false } as Partial<StepProps['data']>)}
+                      placeholder="0"
+                      className="w-full sm:w-32"
+                    />
+                  </div>
+                ))}
+              </div>
+              {errors.dimensions && <p id="p-medidas-error" className="mt-1 text-xs font-medium text-deal">{errors.dimensions}</p>}
+            </fieldset>
+          </div>
+
+          {/* C-155: un estimado de la búsqueda en la web se recuerda hasta que alguien toque el peso o las medidas */}
+          {data.medidasEstimadas && (
+            <p className="flex items-start gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-ink [&>svg]:h-7 [&>svg]:w-7 [&>svg]:shrink-0 [&>svg]:rounded-lg [&>svg]:bg-brand-500 [&>svg]:p-1.5 [&>svg]:text-white">
+              <IconoInfo className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>El peso o las medidas son un estimado de la búsqueda en la web. Compruébalos con la caja real: de aquí salen el embalaje y el flete.</span>
+            </p>
+          )}
+
+          <fieldset>
+            <legend className="mb-1.5 block text-sm font-semibold text-ink">Cómo viaja</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {[
+                { val: true, title: 'En el mismo paquete', desc: 'Productos pequeños: van junto con el resto del pedido. Lo normal.' },
+                { val: false, title: 'Bulto aparte', desc: 'TVs y electrodomésticos grandes: viajan solos, en su propia caja.' },
+              ].map(({ val, title, desc }) => (
+                <label key={String(val)} className={`${wizardChoice(data.isConsolidable === val)} flex cursor-pointer items-start gap-3 p-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500`}>
                   <input
-                    type="text"
-                    inputMode="decimal"
-                    value={data[field]}
-                    onChange={(e) => onChange({ [field]: e.target.value.replace(/[^\d.,]/g, ''), medidasEstimadas: false } as Partial<StepProps['data']>)}
-                    placeholder={lbl}
-                    aria-invalid={errors.dimensions ? true : undefined}
-                    aria-describedby={errors.dimensions ? 'p-medidas-error' : undefined}
-                    className={`${wizardInput(Boolean(errors.dimensions))} px-2.5 tabular-nums`}
+                    type="radio"
+                    name="consolidable"
+                    checked={data.isConsolidable === val}
+                    onChange={() => onChange({ isConsolidable: val })}
+                    className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 focus:ring-brand-500"
                   />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-ink">{title}</span>
+                    <span className="block text-xs text-muted">{desc}</span>
+                  </span>
                 </label>
               ))}
             </div>
-            {errors.dimensions && <p id="p-medidas-error" className="mt-1 text-xs font-medium text-deal">{errors.dimensions}</p>}
           </fieldset>
-        </div>
 
-        {/* C-155: un estimado de la búsqueda en la web se recuerda hasta que alguien toque el peso o las medidas */}
-        {data.medidasEstimadas && (
-          <p className="flex items-start gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-900 [&>svg]:h-7 [&>svg]:w-7 [&>svg]:shrink-0 [&>svg]:rounded-lg [&>svg]:bg-brand-500 [&>svg]:p-1.5 [&>svg]:text-white">
-            <IconoInfo className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>El peso o las medidas son un estimado de la búsqueda en la web. Compruébalos con la caja real: de aquí salen el embalaje y el flete.</span>
-          </p>
-        )}
-
-        <fieldset>
-          <legend className="mb-1.5 block text-sm font-semibold text-ink">Cómo viaja</legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {[
-              { val: true, title: 'En el mismo paquete', desc: 'Productos pequeños: van junto con el resto del pedido. Lo normal.' },
-              { val: false, title: 'Bulto aparte', desc: 'TVs y electrodomésticos grandes: viajan solos, en su propia caja.' },
-            ].map(({ val, title, desc }) => (
-              <label key={String(val)} className={`${wizardChoice(data.isConsolidable === val)} flex cursor-pointer items-start gap-3 p-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500`}>
-                <input
-                  type="radio"
-                  name="consolidable"
-                  checked={data.isConsolidable === val}
-                  onChange={() => onChange({ isConsolidable: val })}
-                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-600 focus:ring-brand-500"
-                />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-ink">{title}</span>
-                  <span className="block text-xs text-muted">{desc}</span>
-                </span>
-              </label>
-            ))}
+          {/* C-100: envío gratis por producto (la tienda paga la guía de todo el paquete) */}
+          <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-3">
+            <label htmlFor="free-shipping" className="min-w-0 cursor-pointer">
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                <IconoEnvio className="h-4 w-4 text-success-strong" aria-hidden="true" /> Envío gratis
+              </span>
+              <span className="mt-0.5 block text-xs text-muted">
+                La tienda paga el envío de todo el pedido que lo lleve. Para productos de alto precio.
+              </span>
+            </label>
+            <button
+              id="free-shipping"
+              type="button"
+              role="switch"
+              aria-checked={data.freeShipping}
+              onClick={() => onChange({ freeShipping: !data.freeShipping })}
+              className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${data.freeShipping ? 'bg-success-strong' : 'bg-subtle'}`}
+            >
+              <span className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${data.freeShipping ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
+            </button>
           </div>
-        </fieldset>
-
-        {/* C-100: envío gratis por producto (la tienda paga la guía de todo el paquete) */}
-        <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-3">
-          <label htmlFor="free-shipping" className="min-w-0 cursor-pointer">
-            <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-              <IconoEnvio className="h-4 w-4 text-success-strong" aria-hidden="true" /> Envío gratis
-            </span>
-            <span className="mt-0.5 block text-xs text-muted">
-              La tienda paga el envío de todo el pedido que lo lleve. Para productos de alto precio.
-            </span>
-          </label>
-          <button
-            id="free-shipping"
-            type="button"
-            role="switch"
-            aria-checked={data.freeShipping}
-            onClick={() => onChange({ freeShipping: !data.freeShipping })}
-            className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${data.freeShipping ? 'bg-success-strong' : 'bg-subtle'}`}
-          >
-            <span className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${data.freeShipping ? 'translate-x-5.5' : 'translate-x-0.5'}`} />
-          </button>
-        </div>
-      </Seccion>
+        </Seccion>
+      )}
     </div>
   );
 }

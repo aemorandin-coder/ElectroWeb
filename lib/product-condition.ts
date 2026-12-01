@@ -69,7 +69,7 @@ export const needsGrade = (c: Condition) => c === 'REFURBISHED' || c === 'USED';
 
 /** Días de garantía de la tienda de un producto (o de lo que guardó la orden) */
 export function warrantyDaysFor(condition: Condition | null | undefined, days: number | null | undefined): number {
-  return days && days > 0 ? days : DEFAULT_WARRANTY_DAYS[condition ?? 'NEW'];
+  return typeof days === 'number' && Number.isFinite(days) && days >= 0 ? days : DEFAULT_WARRANTY_DAYS[condition ?? 'NEW'];
 }
 
 /** "Usado · Muy bueno", "Reacondicionado", "Caja abierta"; null si es nuevo */

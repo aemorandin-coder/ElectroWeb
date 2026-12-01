@@ -11,7 +11,7 @@ import AvisoNombre from '../AvisoNombre';
 
 // C-134: una columna en el teléfono, errores debajo de cada campo y etiquetas que se agregan también con un botón
 // (en el teclado del teléfono "Enter" no siempre agrega).
-export default function PhysicalStep1BasicInfo({ data, onChange, errors, categories }: StepProps) {
+export default function PhysicalStep1BasicInfo({ data, onChange, errors, categories, ocultarCondicion = false }: StepProps & { ocultarCondicion?: boolean }) {
   const [tagInput, setTagInput] = useState('');
   // C-155: las marcas que ya existen, para escribirlas siempre igual
   const [marcas, setMarcas] = useState<string[]>([]);
@@ -65,7 +65,7 @@ export default function PhysicalStep1BasicInfo({ data, onChange, errors, categor
       </Campo>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Campo id="p-sku" label="SKU" required error={errors.sku} hint="Código interno; también el de SADES">
+        <Campo id="p-sku" label="SKU" required error={errors.sku} hint="Código interno único (ej. ES-001)">
           <input
             {...controlDe('p-sku', errors.sku, 'hint')}
             type="text"
@@ -177,7 +177,7 @@ export default function PhysicalStep1BasicInfo({ data, onChange, errors, categor
         <IconoEstrella lleno={data.isFeatured} className={`h-5 w-5 shrink-0 ${data.isFeatured ? 'text-brand-500' : 'text-muted'}`} aria-hidden="true" />
       </label>
 
-      <ConditionSection data={data} onChange={onChange} errors={errors} />
+      {!ocultarCondicion && <ConditionSection data={data} onChange={onChange} errors={errors} />}
     </div>
   );
 }

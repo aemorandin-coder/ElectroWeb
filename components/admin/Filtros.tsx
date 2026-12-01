@@ -24,7 +24,7 @@ const COLUMNAS_GRID: Record<3 | 4 | 5 | 6, string> = {
   6: 'sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6',
 };
 
-export default function Filtros<T extends string>({ filtros, valor, onCambiar, etiqueta, tamano = 'normal', columnas }: {
+export default function Filtros<T extends string>({ filtros, valor, onCambiar, etiqueta, tamano = 'normal', columnas, ocultarAyudaElegida = false }: {
   filtros: ReadonlyArray<Filtro<T>>;
   valor: T;
   onCambiar: (v: T) => void;
@@ -36,6 +36,8 @@ export default function Filtros<T extends string>({ filtros, valor, onCambiar, e
   tamano?: 'normal' | 'chica';
   /** G-70: en modo normal, alinea las tarjetas en una cuadrícula simétrica en lugar de anchos irregulares. */
   columnas?: 3 | 4 | 5 | 6;
+  /** G-78: cuando el padre ya muestra el detalle de la píldora activa en un aviso propio. */
+  ocultarAyudaElegida?: boolean;
 }) {
   if (tamano === 'chica') {
     const elegida = filtros.find((f) => f.valor === valor);
@@ -43,7 +45,7 @@ export default function Filtros<T extends string>({ filtros, valor, onCambiar, e
       <div className="min-w-0">
         {/* C-267: relative, para que la fila recorte el texto para el lector de pantalla de cada píldora (sr-only es absolute).
             Sin eso quedaba en su lugar, a la derecha de la pantalla, y en el teléfono la página se agrandaba a lo ancho */}
-        <div role="group" aria-label={etiqueta} className="relative -mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+        <div role="group" aria-label={etiqueta} className="scrollbar-hide relative -mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           {filtros.map(({ valor: v, etiqueta: texto, ayuda, Icono, cuenta, tono }) => {
             const activo = v === valor;
             const vacio = cuenta === 0 && !activo;
@@ -69,7 +71,9 @@ export default function Filtros<T extends string>({ filtros, valor, onCambiar, e
             );
           })}
         </div>
-        {elegida && elegida.valor !== filtros[0]?.valor && <p className="mt-1.5 text-xs text-muted" aria-live="polite">{elegida.ayuda}</p>}
+        {!ocultarAyudaElegida && elegida && elegida.valor !== filtros[0]?.valor && (
+          <p className="mt-1.5 text-xs text-muted" aria-live="polite">{elegida.ayuda}</p>
+        )}
       </div>
     );
   }

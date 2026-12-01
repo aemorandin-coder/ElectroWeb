@@ -9,6 +9,7 @@ import { resolverMarca, leerNombreMarca } from '@/lib/marcas';
 import { montoDecimal } from '@/lib/pricing';
 import { precioSugerido } from '@/lib/precio-sugerido';
 import { parseProductImages } from '@/lib/product-utils';
+import { fijarStockExacto, registrarStockInicial } from '@/lib/inventario/stock';
 import {
   CODIGO_MAX, DESCUENTO_MAX, MARGEN_MAX, MEDIDA_MAX, MODELO_MAX, NOMBRE_MAX, PESO_MAX, RESERVA_MAX,
   costoDesdeLista, existenciaPublicable, limpiarCodigo, limpiarNombre, prefijoSku, skuDesdeCodigo,
@@ -184,17 +185,22 @@ export async function crearDesdeLista(
       const shortCode = await generateShortCode(prisma);
       const creado = await prisma.$transaction(async (tx) => {
         const brandId = 'nombre' in marca && marca.nombre ? await resolverMarca(tx, marca.nombre) : null;
+        const stockInicial = existenciaPublicable(f.existencia, opciones.reserva) ?? 0;
         const data: Prisma.ProductUncheckedCreateInput = {
           name: f.nombre, sku, slug, shortCode, description: '', images: '[]', status: 'DRAFT', productType: 'PHYSICAL',
           priceUSD: montoDecimal(precio), costPerItem: montoDecimal(costo),
-          stock: existenciaPublicable(f.existencia, opciones.reserva) ?? 0,
+          stock: stockInicial,
           categoryId, brandId,
           weightKg: f.pesoKg ?? 0,
           dimensions: f.medidas ? JSON.stringify({ length: f.medidas[0], width: f.medidas[1], height: f.medidas[2] }) : null,
           specs: f.modelo ? JSON.stringify({ Modelo: f.modelo }) : null,
           supplierId: proveedor.id, supplierSku: f.codigo, supplierSyncedAt: ahora, supplierName: f.nombreProveedor,
         };
-        return tx.product.create({ data, select: { id: true, sku: true } });
+        const created = await tx.product.create({ data, select: { id: true, sku: true } });
+        if (stockInicial > 0) {
+          await registrarStockInicial(tx, { productId: created.id, stock: stockInicial, note: `Lista de ${proveedor.name}` });
+        }
+        return created;
       });
       resultado.creados.push({ codigo: f.codigo, id: creado.id, sku: creado.sku });
     } catch (error) {
@@ -213,36 +219,43 @@ export interface ResultadoActualizar {
   precios: Array<{ id: string; producto: string; antes: number; despues: number }>;
   /** Hubo cambios en algo que la tienda muestra (para revalidarla) */
   tocaTienda: boolean;
+  /** G-78: productos cuyo stock cambió (para SSE en vivo) */
+  stockIds: string[];
+  /** G-78: todos los productos modificados */
+  actualizadosIds: string[];
 }
 
 /**
  * Actualiza los que ya están, por su código: el costo (de su lista con el descuento), la existencia (la suya menos la
  * reserva) y, si se pide, el precio de venta con el margen. Lo de la papelera y los digitales no se tocan.
+ * G-78: los cambios de existencia pasan por el servicio central (`fijarStockExacto`) para registrar el Kardex.
  */
 export async function actualizarDesdeLista(
   proveedorId: string,
   filas: FilaEntrada[],
   opciones: OpcionesLista,
   que: { costo: boolean; existencia: boolean; precio: boolean },
+  actor?: { id?: string | null; nombre?: string | null },
 ): Promise<ResultadoActualizar> {
-  const r: ResultadoActualizar = { actualizados: 0, sinCambios: 0, noEstan: 0, precios: [], tocaTienda: false };
+  const r: ResultadoActualizar = { actualizados: 0, sinCambios: 0, noEstan: 0, precios: [], tocaTienda: false, stockIds: [], actualizadosIds: [] };
   const productos = await prisma.product.findMany({
     where: { supplierId: proveedorId, supplierSku: { in: filas.map((f) => f.codigo) }, deletedAt: null, productType: 'PHYSICAL' },
     select: { id: true, name: true, status: true, stock: true, priceUSD: true, costPerItem: true, supplierSku: true, supplierName: true },
   });
   const porCodigo = new Map(productos.map((p) => [p.supplierSku as string, p]));
   const ahora = new Date();
-  const cambios: Array<{ id: string; data: Prisma.ProductUpdateInput }> = [];
+  const cambios: Array<{ id: string; data: Prisma.ProductUpdateInput; stockObjetivo?: number }> = [];
   // C-202: su nombre en la lista se guarda al día sin contar como cambio (no es algo que la tienda muestre)
   const soloNombre: Array<{ id: string; supplierName: string }> = [];
   for (const f of filas) {
     const p = porCodigo.get(f.codigo);
     if (!p) { r.noEstan++; continue; }
     const data: Prisma.ProductUpdateInput = {};
+    let stockObjetivo: number | undefined;
     const costo = costoDesdeLista(f.precioLista, opciones.descuento, ivaDeLaLista(opciones));
     if (que.costo && costo !== null && (p.costPerItem === null || Number(p.costPerItem) !== costo)) data.costPerItem = montoDecimal(costo);
     const stock = existenciaPublicable(f.existencia, opciones.reserva);
-    if (que.existencia && stock !== null && stock !== p.stock) data.stock = stock;
+    if (que.existencia && stock !== null && stock !== p.stock) stockObjetivo = stock;
     if (que.precio && costo !== null) {
       const precio = precioSugerido(costo, opciones.ivaPercent, opciones.margen);
       if (precio !== null && Math.abs(precio - Number(p.priceUSD)) >= 0.005) {
@@ -252,17 +265,36 @@ export async function actualizarDesdeLista(
     }
     const nombreLista = f.nombreProveedor ?? f.nombre;
     const nombreNuevo = nombreLista && nombreLista !== p.supplierName ? nombreLista : null;
-    if (Object.keys(data).length === 0) {
+    if (Object.keys(data).length === 0 && stockObjetivo === undefined) {
       r.sinCambios++;
       if (nombreNuevo) soloNombre.push({ id: p.id, supplierName: nombreNuevo });
       continue;
     }
     if (nombreNuevo) data.supplierName = nombreNuevo;
     data.supplierSyncedAt = ahora;
-    if (p.status === 'PUBLISHED' && (data.stock !== undefined || data.priceUSD !== undefined)) r.tocaTienda = true;
-    cambios.push({ id: p.id, data });
+    if (p.status === 'PUBLISHED' && (stockObjetivo !== undefined || data.priceUSD !== undefined)) r.tocaTienda = true;
+    cambios.push({ id: p.id, data, stockObjetivo });
   }
-  if (cambios.length > 0) await prisma.$transaction(cambios.map(({ id, data }) => prisma.product.update({ where: { id }, data })));
+  if (cambios.length > 0) {
+    await prisma.$transaction(async (tx) => {
+      for (const { id, data, stockObjetivo } of cambios) {
+        await tx.product.update({ where: { id }, data });
+        if (stockObjetivo !== undefined) {
+          const res = await fijarStockExacto(tx, {
+            productId: id,
+            nuevoStock: stockObjetivo,
+            reason: 'SUPPLIER_SYNC',
+            actorId: actor?.id ?? null,
+            actorName: actor?.nombre ?? null,
+            confirmarBajoApartado: true,
+            note: 'Lista del proveedor',
+          });
+          if (res.ok && !res.sinCambio) r.stockIds.push(id);
+        }
+        r.actualizadosIds.push(id);
+      }
+    }, { timeout: 30_000 });
+  }
   if (soloNombre.length > 0) await prisma.$transaction(soloNombre.map(({ id, supplierName }) => prisma.product.update({ where: { id }, data: { supplierName } })));
   r.actualizados = cambios.length;
   return r;
@@ -272,15 +304,36 @@ export async function actualizarDesdeLista(
  * Los productos de este proveedor que ya no salen en su lista de existencia y todavía tienen existencia en la tienda:
  * se agotaron allá. Con `aplicar`, quedan en 0 (la próxima lista los repone si vuelven).
  */
-export async function agotadosFueraDeLista(proveedorId: string, codigosEnLista: string[], aplicar: boolean) {
+export async function agotadosFueraDeLista(
+  proveedorId: string,
+  codigosEnLista: string[],
+  aplicar: boolean,
+  actor?: { id?: string | null; nombre?: string | null },
+) {
   const where: Prisma.ProductWhereInput = {
     supplierId: proveedorId, supplierSku: { notIn: codigosEnLista }, deletedAt: null, productType: 'PHYSICAL', stock: { gt: 0 },
   };
   const productos = await prisma.product.findMany({ where, select: { id: true, name: true, status: true }, orderBy: { name: 'asc' } });
+  const stockIds: string[] = [];
   if (aplicar && productos.length > 0) {
-    await prisma.product.updateMany({ where: { id: { in: productos.map((p) => p.id) } }, data: { stock: 0, supplierSyncedAt: new Date() } });
+    const ahora = new Date();
+    await prisma.$transaction(async (tx) => {
+      for (const p of productos) {
+        const res = await fijarStockExacto(tx, {
+          productId: p.id,
+          nuevoStock: 0,
+          reason: 'SUPPLIER_OUT_OF_LIST',
+          actorId: actor?.id ?? null,
+          actorName: actor?.nombre ?? null,
+          confirmarBajoApartado: true,
+          supplierSyncedAt: ahora,
+          note: 'Agotado: ya no aparece en la lista del proveedor',
+        });
+        if (res.ok && !res.sinCambio) stockIds.push(p.id);
+      }
+    }, { timeout: 30_000 });
   }
-  return { cantidad: productos.length, nombres: productos.slice(0, 20).map((p) => p.name), tocaTienda: productos.some((p) => p.status === 'PUBLISHED') };
+  return { cantidad: productos.length, nombres: productos.slice(0, 20).map((p) => p.name), tocaTienda: productos.some((p) => p.status === 'PUBLISHED'), stockIds };
 }
 
 /**

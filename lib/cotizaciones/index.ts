@@ -267,12 +267,14 @@ export async function aprobarCotizacion(
       const producto = await tx.product.findUnique({ where: { id: linea.productId }, select: { productType: true, stock: true } });
       if (!producto || producto.productType === 'DIGITAL') continue;
       let descontado = 0;
-      if (await descontarDisponible(tx, linea.productId, linea.quantity)) {
+      if (await descontarDisponible(tx, linea.productId, linea.quantity, undefined, { quoteId: id })) {
         descontado = linea.quantity;
       } else {
         // No alcanza: se descuenta lo que haya sin apartar, y el aviso al equipo dice cuánto faltó
         const libre = Math.max(0, producto.stock - (await apartadoPorOtros(tx, linea.productId)));
-        if (libre > 0 && (await descontarDisponible(tx, linea.productId, Math.min(libre, linea.quantity)))) descontado = Math.min(libre, linea.quantity);
+        if (libre > 0 && (await descontarDisponible(tx, linea.productId, Math.min(libre, linea.quantity), undefined, { quoteId: id }))) {
+          descontado = Math.min(libre, linea.quantity);
+        }
       }
       await tx.quoteItem.update({ where: { id: linea.id }, data: { stockDeducted: descontado, stockMissing: linea.quantity - descontado } });
       movimientos.push({ productId: linea.productId, title: linea.title, quantity: linea.quantity, descontado });
@@ -306,13 +308,20 @@ export async function cerrarCotizacion(id: string): Promise<{ number: string; de
     const q = await tx.quote.findUniqueOrThrow({ where: { id }, include: conLineas });
     const devuelto: MovimientoInventario[] = [];
     await tx.quoteItem.updateMany({ where: { quoteId: id, stockMissing: { gt: 0 } }, data: { stockMissing: 0 } });
+    const { aplicarDeltaStock } = await import('@/lib/inventario/stock');
     for (const linea of q.items) {
       if (!linea.productId || linea.stockDeducted <= 0) continue;
       // Condicional: si dos personas la cierran a la vez, las unidades vuelven una sola vez
       const puesto = await tx.quoteItem.updateMany({ where: { id: linea.id, stockDeducted: linea.stockDeducted }, data: { stockDeducted: 0 } });
       if (puesto.count !== 1) continue;
-      const existe = await tx.product.updateMany({ where: { id: linea.productId }, data: { stock: { increment: linea.stockDeducted } } });
-      if (existe.count === 1) devuelto.push({ productId: linea.productId, title: linea.title, quantity: linea.quantity, descontado: linea.stockDeducted });
+      const res = await aplicarDeltaStock(tx, {
+        productId: linea.productId,
+        delta: linea.stockDeducted,
+        reason: 'QUOTE_CLOSED',
+        quoteId: id,
+        incluirPapelera: true,
+      });
+      if (res.ok) devuelto.push({ productId: linea.productId, title: linea.title, quantity: linea.quantity, descontado: linea.stockDeducted });
     }
     return { number: q.number, devuelto };
   });

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
+import { Prisma, ProductStatus } from '@prisma/client';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { hasPermission, isAuthorized } from '@/lib/auth-helpers';
@@ -12,111 +13,209 @@ import { editoresDe } from '@/lib/realtime/presencia';
 import { clavesCambiadas, leerVersionBase, nombreDeSesion, nombrePorId, ultimoCambio } from '@/lib/edicion/servidor';
 import { nombresDeColumnas } from '@/lib/edicion/producto';
 import { borrarParaSiempre } from '@/lib/papelera';
-import { precioValido } from '@/lib/pricing';
+import { montoDecimal, precioValido } from '@/lib/pricing';
 import { registrarAccionAdmin } from '@/lib/audit-log';
 import { fechaDePublicacion } from '@/lib/productos/publicacion';
 import { conditionInputSchema, pickConditionInput } from '@/lib/product-condition';
 import { leerNombreMarca, resolverMarca } from '@/lib/marcas';
+import { parseProductImages } from '@/lib/product-utils';
+import { fijarStockExacto, MAX_STOCK, reservasVigentesPorProductos } from '@/lib/inventario/stock';
+import { parseDimensionesCaja, validarParaPublicar } from '@/lib/productos/reglas-publicacion';
 
-// Variantes con costo y proveedor: esta ruta es solo para quien administra productos (C-60)
 const adminVariantsInclude = { orderBy: [{ sortOrder: 'asc' as const }] };
-function formatVariants(variants: { faceValue: unknown; costUSD: unknown; priceUSD: unknown }[]) {
+function formatVariants(variants: { id?: string; faceValue: unknown; unit: string; label: string; costUSD: unknown; priceUSD: unknown; provider: string | null; isActive: boolean }[]) {
   return variants.map((v) => ({ ...v, faceValue: Number(v.faceValue), costUSD: Number(v.costUSD), priceUSD: Number(v.priceUSD) }));
 }
 
-const incluirParaAdmin = { category: true, brand: { select: { name: true } }, supplier: { select: { id: true, name: true } }, digitalVariants: adminVariantsInclude } as const;
+const incluirParaAdmin = {
+  category: true,
+  brand: { select: { name: true } },
+  supplier: { select: { id: true, name: true } },
+  digitalVariants: adminVariantsInclude,
+} as const;
 
-// Decimal → número para que viaje por JSON
 const safeNumber = (val: unknown): number | null => {
   if (val === null || val === undefined) return null;
   const num = Number(val);
-  return isNaN(num) ? null : num;
+  return Number.isFinite(num) ? num : null;
 };
 
 type ProductoConRelaciones = NonNullable<Awaited<ReturnType<typeof leerProducto>>>;
 function leerProducto(id: string) {
   return prisma.product.findUnique({ where: { id }, include: incluirParaAdmin });
 }
-function formatearProducto(product: ProductoConRelaciones) {
+
+function formatearProducto(product: ProductoConRelaciones, reservedStock = 0) {
   return {
-    ...product,
+    id: product.id,
+    name: product.name,
+    sku: product.sku,
+    slug: product.slug,
+    shortCode: product.shortCode,
+    description: product.description,
     priceUSD: safeNumber(product.priceUSD) ?? 0,
     priceVES: safeNumber(product.priceVES),
     compareAtPriceUSD: safeNumber(product.compareAtPriceUSD),
     costPerItem: safeNumber(product.costPerItem),
+    stock: product.stock,
+    reservedStock,
+    minStock: product.minStock,
+    images: product.images,
+    mainImage: product.mainImage,
+    specs: product.specs,
+    productType: product.productType,
+    digitalPlatform: product.digitalPlatform,
+    digitalRegion: product.digitalRegion,
+    deliveryMethod: product.deliveryMethod,
+    redemptionInstructions: product.redemptionInstructions,
+    accountFieldLabel: product.accountFieldLabel,
+    accountFieldHint: product.accountFieldHint,
     weightKg: safeNumber(product.weightKg),
+    dimensions: product.dimensions,
+    isConsolidable: product.isConsolidable,
     shippingCost: safeNumber(product.shippingCost),
+    freeShipping: product.freeShipping,
+    supplierId: product.supplierId,
+    supplierSku: product.supplierSku,
+    supplierName: product.supplierName,
+    supplierSyncedAt: product.supplierSyncedAt ? product.supplierSyncedAt.toISOString() : null,
+    supplier: product.supplier,
+    barcode: product.barcode,
+    tags: product.tags,
+    seoTitle: product.seoTitle,
+    seoDescription: product.seoDescription,
+    seoImage: product.seoImage,
+    categoryId: product.categoryId,
+    category: product.category,
+    brandId: product.brandId,
+    brand: product.brand,
+    status: product.status,
+    publishedAt: product.publishedAt ? product.publishedAt.toISOString() : null,
+    isFeatured: product.isFeatured,
+    condition: product.condition,
+    conditionGrade: product.conditionGrade,
+    packaging: product.packaging,
+    includedItems: product.includedItems,
+    missingItems: product.missingItems,
+    usageHours: product.usageHours,
+    batteryHealth: product.batteryHealth,
+    cosmeticNotes: product.cosmeticNotes,
+    testNotes: product.testNotes,
+    warrantyDays: product.warrantyDays,
+    serialNumber: product.serialNumber,
+    deletedAt: product.deletedAt ? product.deletedAt.toISOString() : null,
+    deletedById: product.deletedById,
+    statusAntesDePapelera: product.statusAntesDePapelera,
+    eliminadoAt: product.eliminadoAt ? product.eliminadoAt.toISOString() : null,
+    createdAt: product.createdAt.toISOString(),
+    updatedAt: product.updatedAt.toISOString(),
     digitalVariants: formatVariants(product.digitalVariants),
   };
 }
 
+function leerNumeroEstricto(valor: unknown, min: number, max: number): number | null {
+  if (typeof valor === 'number') return Number.isFinite(valor) && valor >= min && valor <= max ? valor : null;
+  if (typeof valor === 'string') {
+    const limpio = valor.trim().replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(limpio)) return null;
+    const n = Number(limpio);
+    return Number.isFinite(n) && n >= min && n <= max ? n : null;
+  }
+  return null;
+}
+
+function leerEnteroEstricto(valor: unknown, min: number, max: number): number | null {
+  if (typeof valor === 'number') return Number.isInteger(valor) && valor >= min && valor <= max ? valor : null;
+  if (typeof valor === 'string') {
+    const limpio = valor.trim();
+    if (!/^\d+$/.test(limpio)) return null;
+    const n = Number(limpio);
+    return Number.isInteger(n) && n >= min && n <= max ? n : null;
+  }
+  return null;
+}
+
+function leerDecimalOpcional(valor: unknown, max: number): number | null | 'invalido' {
+  if (valor === null || valor === undefined || valor === '') return null;
+  const n = leerNumeroEstricto(valor, 0, max);
+  return n === null ? 'invalido' : n;
+}
+
 // GET /api/products/[id] - Get a single product
 export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const session = await getServerSession(authOptions);
-    // SEGURIDAD: devuelve borradores y costPerItem, solo para quien administra productos
     if (!isAuthorized(session, 'MANAGE_PRODUCTS')) {
       return NextResponse.json({ error: 'No autorizado' }, { status: session ? 403 : 401 });
     }
 
     const { id } = await params;
-
-    // Validate ID format
     if (!id || typeof id !== 'string') {
-      return NextResponse.json(
-        { error: 'ID de producto inválido' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'ID de producto inválido' }, { status: 400 });
     }
 
     const product = await leerProducto(id);
-
     if (!product) {
-      return NextResponse.json(
-        { error: 'Producto no encontrado' },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: 'Producto no encontrado' }, { status: 404 });
     }
 
-    // C-169: si está en la papelera, el editor lo dice (quién lo movió) en vez de dejar editar como si nada
-    const deletedByName = product.deletedAt ? await nombrePorId(product.deletedById) : null;
-    return NextResponse.json({ ...formatearProducto(product), deletedByName });
+    const [deletedByName, reservas] = await Promise.all([
+      product.deletedAt ? nombrePorId(product.deletedById) : Promise.resolve(null),
+      reservasVigentesPorProductos([id]),
+    ]);
+    return NextResponse.json({ ...formatearProducto(product, reservas.get(id) ?? 0), deletedByName });
   } catch (err: unknown) {
-    const error = err as { code?: string; message?: string };
+    const error = err as { code?: string };
     console.error('Error fetching product:', error);
-
-    // Handle specific Prisma errors
     if (error.code === 'P2023') {
-      return NextResponse.json(
-        { error: 'ID de producto inválido' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'ID de producto inválido' }, { status: 400 });
     }
-
-    return NextResponse.json(
-      { error: 'Error al obtener el producto' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Error al obtener el producto' }, { status: 500 });
   }
 }
 
-/** Alguien más guardó (o movió a la papelera) el producto mientras este editor lo tenía abierto (C-169) */
 class ConflictoEdicion extends Error {}
+class BajoApartadoError extends Error {
+  constructor(
+    public apartado: number,
+    public stockActual: number,
+    public nuevoStock: number,
+  ) {
+    super('bajo_apartado');
+  }
+}
 
-/** Cambios de una sola cosa (activar, desactivar, destacar desde la lista): no pisan nada más, no necesitan la versión con que se abrió */
-const CLAVES_SOLO_ESTADO = ['status', 'isActive', 'isFeatured', 'baseUpdatedAt'];
+const CLAVES_SOLO_ESTADO = ['status', 'isActive', 'isFeatured', 'baseUpdatedAt', 'confirmarBajoApartado'];
 
-/**
- * Qué responder cuando el guardado no puede seguir: 404 si ya no existe, 410 si está en la papelera, 409 con el producto como
- * está ahora (para que el editor combine lo suyo con lo de la otra persona).
- */
-async function respuestaDeConflicto(id: string) {
+async function huboEdicionEditorialPosterior(productId: string, base: Date): Promise<boolean> {
+  const [audit, mov] = await Promise.all([
+    prisma.auditLog.findFirst({
+      where: {
+        targetType: 'PRODUCT',
+        targetId: productId,
+        action: { in: ['PRODUCT_UPDATED', 'PRODUCT_PRICE_CHANGED', 'PRODUCT_RESTORED', 'PRODUCT_CREATED', 'PRODUCT_STOCK_CHANGED'] },
+        createdAt: { gt: base },
+      },
+      select: { id: true },
+    }),
+    prisma.stockMovement.findFirst({
+      where: {
+        productId,
+        createdAt: { gt: base },
+        reason: { notIn: ['ORDER_PAID', 'ORDER_CANCELLED', 'QUOTE_APPROVED', 'QUOTE_CLOSED'] },
+      },
+      select: { id: true },
+    }),
+  ]);
+  return Boolean(audit || mov);
+}
+
+async function respuestaDeConflicto(id: string, base?: Date | null) {
   const actual = await leerProducto(id);
   if (!actual) return NextResponse.json({ error: 'Este producto ya no existe', conflicto: 'no_existe' }, { status: 404 });
-  // C-187: eliminado (tenía ventas): para el editor es como borrado, no como "en la papelera"
   if (actual.eliminadoAt) {
     const por = (await ultimoCambio('PRODUCT', id, ['PRODUCT_PURGED'])) ?? { nombre: 'Alguien del equipo', en: actual.eliminadoAt.toISOString() };
     return NextResponse.json({ error: `${por.nombre} eliminó este producto`, conflicto: 'eliminado', por }, { status: 410 });
@@ -129,89 +228,154 @@ async function respuestaDeConflicto(id: string) {
       por: { nombre, en: actual.deletedAt.toISOString() },
     }, { status: 410 });
   }
-  const por = await ultimoCambio('PRODUCT', id, ['PRODUCT_UPDATED', 'PRODUCT_PRICE_CHANGED', 'PRODUCT_RESTORED']);
+
+  const [porAdmin, movVenta, reservas] = await Promise.all([
+    ultimoCambio('PRODUCT', id, ['PRODUCT_UPDATED', 'PRODUCT_PRICE_CHANGED', 'PRODUCT_STOCK_CHANGED', 'PRODUCT_RESTORED']),
+    prisma.stockMovement.findFirst({
+      where: {
+        productId: id,
+        ...(base ? { createdAt: { gt: base } } : {}),
+        reason: { in: ['ORDER_PAID', 'ORDER_CANCELLED', 'QUOTE_APPROVED', 'QUOTE_CLOSED'] },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    }),
+    reservasVigentesPorProductos([id]),
+  ]);
+
+  const adminTs = porAdmin ? new Date(porAdmin.en).getTime() : 0;
+  const ventaTs = movVenta ? movVenta.createdAt.getTime() : 0;
+  const fueVenta = ventaTs > adminTs;
+  const por = fueVenta
+    ? { nombre: 'Una venta o cotización en la tienda', en: movVenta!.createdAt.toISOString() }
+    : porAdmin;
+
   return NextResponse.json({
-    error: `${por?.nombre ?? 'Otra persona'} cambió este producto mientras lo editabas`,
+    error: fueVenta
+      ? 'El stock cambió por una venta o cotización mientras editabas'
+      : `${por?.nombre ?? 'Otra persona'} cambió este producto mientras lo editabas`,
     conflicto: 'cambiado',
     por,
-    actual: formatearProducto(actual),
+    actual: formatearProducto(actual, reservas.get(id) ?? 0),
   }, { status: 409 });
 }
 
-// PATCH /api/products/[id] - Update a product (admin only)
+// PATCH /api/products/[id]
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
+  let id = '';
   try {
     const session = await getServerSession(authOptions);
-
     if (!isAuthorized(session, 'MANAGE_PRODUCTS')) {
-      return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
+      return NextResponse.json({ error: 'No autorizado' }, { status: session ? 403 : 401 });
     }
 
-    const { id } = await params;
-    const body = await request.json();
+    id = (await params).id;
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Solicitud inválida' }, { status: 400 });
+    }
 
-    const oldProduct = await prisma.product.findUnique({ where: { id } });
-
+    const oldProduct = await leerProducto(id);
     if (!oldProduct) {
       return NextResponse.json({ error: 'Producto no encontrado', conflicto: 'no_existe' }, { status: 404 });
     }
 
-    // C-169: dos administradores sobre el mismo producto. Antes ganaba el último que guardaba, sin aviso, y un producto
-    // movido o borrado por otro hacía perder todo el trabajo. Ahora el editor manda la versión (`updatedAt`) con que lo abrió.
-    if (oldProduct.deletedAt) return respuestaDeConflicto(id);
+    if (oldProduct.eliminadoAt || oldProduct.deletedAt) return respuestaDeConflicto(id, null);
+
+    // G-78: prohibido cambiar tipo de producto luego de crearlo
+    if (body.productType !== undefined && body.productType !== oldProduct.productType) {
+      return NextResponse.json({ error: 'No se puede cambiar el tipo de producto después de crearlo' }, { status: 400 });
+    }
+
     const base = leerVersionBase(body.baseUpdatedAt);
     if (base === 'invalida') return NextResponse.json({ error: 'Versión inválida' }, { status: 400 });
-    const soloEstado = Object.keys(body).every((clave) => CLAVES_SOLO_ESTADO.includes(clave));
-    if (base === null && !soloEstado) {
-      return NextResponse.json({ error: 'Falta la versión con la que abriste el producto. Recarga la página para editarlo.', conflicto: 'sin_version' }, { status: 428 });
-    }
-    if (base && oldProduct.updatedAt.getTime() !== base.getTime()) return respuestaDeConflicto(id);
 
-    // Validar imágenes si se están actualizando
-    if (body.images && Array.isArray(body.images) && body.images.length > 8) {
+    const clavesBody = Object.keys(body);
+    const soloEstado = clavesBody.length > 0 && clavesBody.every((clave) => CLAVES_SOLO_ESTADO.includes(clave));
+    if (base === null && !soloEstado) {
       return NextResponse.json({
-        error: 'Máximo 8 imágenes permitidas por producto'
-      }, { status: 400 });
+        error: 'Falta la versión con la que abriste el producto. Recarga la página para editarlo.',
+        conflicto: 'sin_version',
+      }, { status: 428 });
+    }
+
+    // Stock validation BEFORE decoupled OCC check so we know if caller wants to mutate stock
+    let stockObjetivo: number | undefined;
+    if (body.stock !== undefined) {
+      if (oldProduct.productType === 'DIGITAL') {
+        return NextResponse.json({ error: 'El stock de un producto digital se administra desde sus códigos o variantes' }, { status: 400 });
+      }
+      const parsedStock = leerEnteroEstricto(body.stock, 0, MAX_STOCK);
+      if (parsedStock === null) {
+        return NextResponse.json({ error: `Stock inválido: debe ser un entero entre 0 y ${MAX_STOCK.toLocaleString('es-VE')}` }, { status: 400 });
+      }
+      stockObjetivo = parsedStock;
+    }
+
+    let expectedTxUpdatedAt: Date | null = base;
+    if (base && oldProduct.updatedAt.getTime() !== base.getTime()) {
+      const tocaStock = stockObjetivo !== undefined;
+      if (tocaStock) {
+        return respuestaDeConflicto(id, base);
+      }
+      const huboEditorial = await huboEdicionEditorialPosterior(id, base);
+      if (huboEditorial) {
+        return respuestaDeConflicto(id, base);
+      }
+      // Solo ventas/cotizaciones en vivo tocaron `updatedAt`: dejamos guardar cambios no-stock
+      expectedTxUpdatedAt = oldProduct.updatedAt;
+    }
+
+    if (body.images !== undefined) {
+      if (!Array.isArray(body.images)) {
+        return NextResponse.json({ error: 'El formato de imágenes es inválido' }, { status: 400 });
+      }
+      if (body.images.length > 8) {
+        return NextResponse.json({ error: 'Máximo 8 imágenes permitidas por producto' }, { status: 400 });
+      }
     }
 
     const updateData: Record<string, unknown> = {};
 
-    // Only update fields that are provided and exist in schema
-    if (body.name !== undefined) updateData.name = body.name;
-    if (body.description !== undefined) updateData.description = body.description;
-    // Antes parseFloat sin más: "-5" guardaba un precio negativo y "" rompía con un 500 (C-104)
-    if (body.priceUSD !== undefined) {
-      const precio = precioValido(body.priceUSD);
-      if (precio === null) return NextResponse.json({ error: 'Precio inválido' }, { status: 400 });
-      updateData.priceUSD = precio;
+    if (body.name !== undefined) {
+      const nombre = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!nombre) return NextResponse.json({ error: 'El nombre no puede estar vacío' }, { status: 400 });
+      if (nombre.length > 150) return NextResponse.json({ error: 'El nombre pasa de 150 caracteres' }, { status: 400 });
+      updateData.name = nombre;
     }
-    // C-127: entero de 0 a 1.000.000. Antes parseInt sin más: "-5" dejaba stock negativo y "abc" daba un 500
-    if (body.stock !== undefined) {
-      const stock = Number(body.stock);
-      if (!Number.isInteger(stock) || stock < 0 || stock > 1_000_000) return NextResponse.json({ error: 'Stock inválido' }, { status: 400 });
-      updateData.stock = stock;
+    if (body.description !== undefined) {
+      updateData.description = typeof body.description === 'string' ? body.description : '';
     }
-    if (body.sku !== undefined) updateData.sku = body.sku;
-    if (body.categoryId !== undefined) updateData.categoryId = body.categoryId;
+    if (body.sku !== undefined) {
+      const sku = typeof body.sku === 'string' ? body.sku.trim() : '';
+      if (!sku) return NextResponse.json({ error: 'El SKU no puede estar vacío' }, { status: 400 });
+      updateData.sku = sku;
+    }
+    if (body.categoryId !== undefined) {
+      const catId = typeof body.categoryId === 'string' ? body.categoryId : '';
+      const existsCat = catId ? await prisma.category.findUnique({ where: { id: catId }, select: { id: true } }) : null;
+      if (!existsCat) return NextResponse.json({ error: 'Categoría no encontrada' }, { status: 400 });
+      updateData.categoryId = catId;
+    }
 
-    // Handle images: convert array to JSON string
-    if (body.images !== undefined) {
-      if (Array.isArray(body.images)) {
-        updateData.images = JSON.stringify(body.images);
-        // Also update mainImage to the first image
-        if (body.images.length > 0) {
-          updateData.mainImage = body.images[0];
-        }
-      } else {
-        updateData.images = body.images;
+    if (body.priceUSD !== undefined && oldProduct.productType !== 'DIGITAL') {
+      const estricto = leerNumeroEstricto(body.priceUSD, 0.01, 1_000_000);
+      const precio = estricto ?? precioValido(body.priceUSD);
+      if (estricto === null || precio === null || precio <= 0) {
+        return NextResponse.json({ error: 'Precio inválido: debe ser mayor a $0' }, { status: 400 });
       }
+      updateData.priceUSD = montoDecimal(precio);
     }
 
-    // Handle specs: map specifications -> specs and stringify.
-    // Las claves internas (digitalPricing, margen del wizard) se conservan si no llegan (C-95).
+    if (body.images !== undefined && Array.isArray(body.images)) {
+      const limpias = body.images.filter((u): u is string => typeof u === 'string' && u.trim().length > 0).slice(0, 8);
+      updateData.images = JSON.stringify(limpias);
+      updateData.mainImage = limpias[0] ?? null;
+    }
+
     const digitalMarginPercent = parseDigitalMargin(body.digitalMarginPercent);
     if (body.specifications !== undefined || body.digitalPricing !== undefined || digitalMarginPercent !== undefined) {
       updateData.specs = JSON.stringify(specsForUpdate(oldProduct.specs, {
@@ -220,100 +384,32 @@ export async function PATCH(
         digitalMarginPercent,
       }));
     } else if (body.specs !== undefined) {
-      // Fallback if sent as specs
       updateData.specs = JSON.stringify(specsForUpdate(oldProduct.specs, { specifications: body.specs }));
     }
 
-    // Handle status: map isActive -> status
     if (body.isActive !== undefined) {
       updateData.status = body.isActive ? 'PUBLISHED' : 'DRAFT';
     } else if (body.status !== undefined) {
-      // Antes cualquier texto llegaba a Prisma y daba 500 (C-51)
-      if (!['PUBLISHED', 'DRAFT', 'ARCHIVED'].includes(body.status)) {
+      if (!['PUBLISHED', 'DRAFT', 'ARCHIVED'].includes(String(body.status))) {
         return NextResponse.json({ error: 'Estado inválido' }, { status: 400 });
       }
-      updateData.status = body.status;
+      updateData.status = body.status as ProductStatus;
     }
-    // C-210: la primera vez que sale a la tienda, en esta misma escritura ("Recién llegados" ordena por esto)
     Object.assign(updateData, fechaDePublicacion(updateData.status, oldProduct.publishedAt));
 
     if (body.isFeatured !== undefined) {
       if (typeof body.isFeatured !== 'boolean') return NextResponse.json({ error: 'Destacado inválido' }, { status: 400 });
       updateData.isFeatured = body.isFeatured;
     }
-    // C-187: un archivado no se destaca (la tienda no lo muestra y la lista decía "Destacado (no se ve: inactivo)").
-    // Pedirlo de frente es un error; al guardar el formulario entero, archivar le quita la estrella sin más.
-    if ((updateData.status ?? oldProduct.status) === 'ARCHIVED') {
+    const targetStatus = (updateData.status as ProductStatus | undefined) ?? oldProduct.status;
+    if (targetStatus === 'ARCHIVED') {
       if (body.isFeatured === true && soloEstado) {
         return NextResponse.json({ error: 'Un producto archivado no se puede destacar: actívalo primero' }, { status: 400 });
       }
       updateData.isFeatured = false;
     }
 
-    // Pricing extras
-    if (body.compareAtPriceUSD !== undefined) {
-      const antes = body.compareAtPriceUSD ? precioValido(body.compareAtPriceUSD) : null;
-      if (body.compareAtPriceUSD && antes === null) return NextResponse.json({ error: 'Precio anterior inválido' }, { status: 400 });
-      updateData.compareAtPriceUSD = antes;
-    }
-    if (body.costPerItem !== undefined) updateData.costPerItem = body.costPerItem ? parseFloat(body.costPerItem) : null;
-    // C-196: el proveedor y su código en el proveedor (único por proveedor)
-    if (body.supplierId !== undefined || body.supplierSku !== undefined) {
-      const proveedor = await leerProveedorDeProducto(body, id);
-      if ('error' in proveedor) return NextResponse.json({ error: proveedor.error }, { status: 400 });
-      Object.assign(updateData, proveedor);
-      // C-202: su nombre en la lista es el del código de antes: se borra si cambian el proveedor o el código
-      if ((proveedor.supplierId !== undefined && proveedor.supplierId !== oldProduct.supplierId)
-        || (proveedor.supplierSku !== undefined && proveedor.supplierSku !== oldProduct.supplierSku)) updateData.supplierName = null;
-    }
-
-    // Inventory extras
-    if (body.barcode !== undefined) updateData.barcode = body.barcode || null;
-    if (body.tags !== undefined) updateData.tags = Array.isArray(body.tags) ? JSON.stringify(body.tags) : null;
-
-    // SEO Fields
-    if (body.seoTitle !== undefined) updateData.seoTitle = body.seoTitle || null;
-    if (body.seoDescription !== undefined) updateData.seoDescription = body.seoDescription || null;
-    if (body.seoImage !== undefined) updateData.seoImage = body.seoImage || null;
-
-    // Slug update (generate from name if name changed, or use provided)
-    let slugNuevo: string | null = null;
-    if (typeof body.slug === 'string' && body.slug.trim()) {
-      slugNuevo = body.slug.trim();
-    } else if (typeof body.name === 'string' && body.name !== oldProduct.name) {
-      const newSlug = body.name
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '') || 'producto';
-      // C-202: tampoco la que otro producto tuvo antes (esa redirige a él)
-      const existing = await prisma.product.findFirst({ where: { OR: [{ slug: newSlug }, { previousSlugs: { has: newSlug } }], NOT: { id } } });
-      slugNuevo = existing ? `${newSlug}-${Math.random().toString(36).substring(2, 7)}` : newSlug;
-    }
-    // C-202: la dirección de antes queda guardada y la ficha la manda a la nueva. Antes cambiar el nombre (por ejemplo,
-    // de mayúsculas a normal) dejaba en 404 el enlace de Google y los que ya se habían compartido.
-    if (slugNuevo !== null && slugNuevo !== oldProduct.slug) {
-      updateData.slug = slugNuevo;
-      updateData.previousSlugs = [...new Set([oldProduct.slug, ...oldProduct.previousSlugs])].filter((s) => s && s !== slugNuevo).slice(0, 20);
-    }
-
-    // Fields that might not exist in current schema or need specific handling
-    if (body.brandId !== undefined) updateData.brandId = body.brandId;
-    // C-155: la marca escrita en el asistente; vacía la quita
-    const marca = leerNombreMarca(body.brandName);
-    if ('error' in marca) return NextResponse.json({ error: marca.error }, { status: 400 });
-
-    // Digital Product Fields
-    if (body.productType !== undefined) updateData.productType = body.productType;
-    if (body.digitalPlatform !== undefined) updateData.digitalPlatform = body.digitalPlatform;
-    if (body.digitalRegion !== undefined) updateData.digitalRegion = body.digitalRegion;
-    if (body.deliveryMethod !== undefined) updateData.deliveryMethod = body.deliveryMethod;
-    if (body.redemptionInstructions !== undefined) updateData.redemptionInstructions = body.redemptionInstructions;
-    if (body.accountFieldLabel !== undefined) updateData.accountFieldLabel = body.accountFieldLabel ? String(body.accountFieldLabel).slice(0, 80) : null;
-    if (body.accountFieldHint !== undefined) updateData.accountFieldHint = body.accountFieldHint ? String(body.accountFieldHint).slice(0, 160) : null;
-
-    // Variantes digitales (C-60): se validan y el precio "desde" del producto es la más barata activa
+    // Variantes digitales primero para conocer el precio efectivo si es digital
     let variants: DigitalVariantInput[] | null = null;
     if (body.digitalVariants !== undefined) {
       const parsed = digitalVariantsInputSchema.safeParse(body.digitalVariants);
@@ -321,44 +417,202 @@ export async function PATCH(
         return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Montos digitales inválidos' }, { status: 400 });
       }
       variants = parsed.data;
-      updateData.priceUSD = minActivePrice(variants);
+      updateData.priceUSD = montoDecimal(minActivePrice(variants));
     }
 
-    // Shipping Fields (for PHYSICAL products)
-    if (body.weightKg !== undefined) updateData.weightKg = body.weightKg !== null ? parseFloat(body.weightKg) : null;
-    if (body.dimensions !== undefined) updateData.dimensions = body.dimensions;
-    if (body.isConsolidable !== undefined) updateData.isConsolidable = body.isConsolidable;
-    // C-100: envío gratis (solo booleano; un digital nunca lo lleva)
-    if (typeof body.freeShipping === 'boolean') updateData.freeShipping = body.freeShipping;
-    if (body.shippingCost !== undefined) updateData.shippingCost = body.shippingCost !== null ? parseFloat(body.shippingCost) : null;
+    const precioEfectivo = updateData.priceUSD !== undefined ? Number(updateData.priceUSD) : Number(oldProduct.priceUSD);
 
-    // C-119: condición del producto. Un digital siempre es nuevo
+    if (body.compareAtPriceUSD !== undefined) {
+      const tachado = leerDecimalOpcional(body.compareAtPriceUSD, 1_000_000);
+      if (tachado === 'invalido') return NextResponse.json({ error: 'Precio anterior inválido' }, { status: 400 });
+      if (tachado !== null && tachado <= precioEfectivo) {
+        return NextResponse.json({ error: 'El precio anterior debe ser mayor que el precio de venta' }, { status: 400 });
+      }
+      updateData.compareAtPriceUSD = tachado !== null ? montoDecimal(tachado) : null;
+    } else if (
+      updateData.priceUSD !== undefined &&
+      oldProduct.compareAtPriceUSD !== null &&
+      precioEfectivo >= Number(oldProduct.compareAtPriceUSD)
+    ) {
+      // Si el precio subió por encima de la oferta anterior, limpiamos el precio tachado obsoleto
+      updateData.compareAtPriceUSD = null;
+    }
+
+    if (body.costPerItem !== undefined) {
+      const costo = leerDecimalOpcional(body.costPerItem, 1_000_000);
+      if (costo === 'invalido') return NextResponse.json({ error: 'Costo inválido' }, { status: 400 });
+      updateData.costPerItem = costo !== null ? montoDecimal(costo) : null;
+    }
+
+    if (body.supplierId !== undefined || body.supplierSku !== undefined) {
+      const proveedor = await leerProveedorDeProducto(body, id);
+      if ('error' in proveedor) return NextResponse.json({ error: proveedor.error }, { status: 400 });
+      Object.assign(updateData, proveedor);
+      if (
+        (proveedor.supplierId !== undefined && proveedor.supplierId !== oldProduct.supplierId) ||
+        (proveedor.supplierSku !== undefined && proveedor.supplierSku !== oldProduct.supplierSku)
+      ) {
+        updateData.supplierName = null;
+      }
+    }
+
+    if (body.barcode !== undefined) updateData.barcode = body.barcode ? String(body.barcode).trim() : null;
+    if (body.tags !== undefined) updateData.tags = Array.isArray(body.tags) ? JSON.stringify(body.tags) : null;
+
+    if (body.seoTitle !== undefined) updateData.seoTitle = body.seoTitle ? String(body.seoTitle).trim().slice(0, 70) : null;
+    if (body.seoDescription !== undefined) updateData.seoDescription = body.seoDescription ? String(body.seoDescription).trim().slice(0, 170) : null;
+    if (body.seoImage !== undefined) updateData.seoImage = body.seoImage || null;
+
+    let slugNuevo: string | null = null;
+    if (typeof body.slug === 'string' && body.slug.trim()) {
+      slugNuevo = body.slug.trim();
+    } else if (typeof updateData.name === 'string' && updateData.name !== oldProduct.name) {
+      const newSlug = updateData.name
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '') || 'producto';
+      const existing = await prisma.product.findFirst({ where: { OR: [{ slug: newSlug }, { previousSlugs: { has: newSlug } }], NOT: { id } } });
+      slugNuevo = existing ? `${newSlug}-${Math.random().toString(36).substring(2, 7)}` : newSlug;
+    }
+    if (slugNuevo !== null && slugNuevo !== oldProduct.slug) {
+      updateData.slug = slugNuevo;
+      updateData.previousSlugs = [...new Set([oldProduct.slug, ...oldProduct.previousSlugs])].filter((s) => s && s !== slugNuevo).slice(0, 20);
+    }
+
+    if (body.brandId !== undefined) updateData.brandId = body.brandId;
+    const marca = leerNombreMarca(body.brandName);
+    if ('error' in marca) return NextResponse.json({ error: marca.error }, { status: 400 });
+
+    if (body.digitalPlatform !== undefined) updateData.digitalPlatform = body.digitalPlatform;
+    if (body.digitalRegion !== undefined) updateData.digitalRegion = body.digitalRegion;
+    if (body.deliveryMethod !== undefined) updateData.deliveryMethod = body.deliveryMethod;
+    if (body.redemptionInstructions !== undefined) updateData.redemptionInstructions = body.redemptionInstructions;
+    if (body.accountFieldLabel !== undefined) updateData.accountFieldLabel = body.accountFieldLabel ? String(body.accountFieldLabel).slice(0, 80) : null;
+    if (body.accountFieldHint !== undefined) updateData.accountFieldHint = body.accountFieldHint ? String(body.accountFieldHint).slice(0, 160) : null;
+
+    if (body.weightKg !== undefined) {
+      const peso = leerDecimalOpcional(body.weightKg, 1000);
+      if (peso === 'invalido') return NextResponse.json({ error: 'Peso inválido' }, { status: 400 });
+      updateData.weightKg = peso;
+    }
+    if (body.dimensions !== undefined) {
+      if (body.dimensions === null || body.dimensions === '') {
+        updateData.dimensions = null;
+      } else {
+        const dims = parseDimensionesCaja(body.dimensions as string);
+        if (!dims) {
+          return NextResponse.json({ error: 'Medidas inválidas: largo, ancho y alto deben ser mayores a 0' }, { status: 400 });
+        }
+        updateData.dimensions = JSON.stringify(dims);
+      }
+    }
+    if (body.isConsolidable !== undefined) updateData.isConsolidable = Boolean(body.isConsolidable);
+    if (typeof body.freeShipping === 'boolean') updateData.freeShipping = body.freeShipping;
+    if (body.shippingCost !== undefined) {
+      const costoEnvio = leerDecimalOpcional(body.shippingCost, 100_000);
+      if (costoEnvio === 'invalido') return NextResponse.json({ error: 'Costo de envío inválido' }, { status: 400 });
+      updateData.shippingCost = costoEnvio !== null ? montoDecimal(costoEnvio) : null;
+    }
+
     const conditionBody = pickConditionInput(body);
-    const nextType = body.productType ?? oldProduct.productType;
-    if (conditionBody || (nextType === 'DIGITAL' && oldProduct.condition !== 'NEW')) {
-      const parsed = conditionInputSchema.safeParse(nextType === 'DIGITAL' ? {} : conditionBody);
+    if (conditionBody || (oldProduct.productType === 'DIGITAL' && oldProduct.condition !== 'NEW')) {
+      const parsed = conditionInputSchema.safeParse(oldProduct.productType === 'DIGITAL' ? {} : conditionBody);
       if (!parsed.success) {
         return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Condición inválida' }, { status: 400 });
       }
       Object.assign(updateData, parsed.data);
     }
 
+    // Regla única de publicación: aplica SOLO al pasar de DRAFT/ARCHIVED -> PUBLISHED (legacy ya publicado no se bloquea)
+    if (targetStatus === 'PUBLISHED' && oldProduct.status !== 'PUBLISHED') {
+      const imagesFinal = updateData.images !== undefined
+        ? parseProductImages(updateData.images)
+        : parseProductImages(oldProduct.images);
+      const variantsFinal = variants ?? oldProduct.digitalVariants.map((v) => ({
+        isActive: v.isActive,
+        priceUSD: Number(v.priceUSD),
+      }));
+      const activeWithPrice = variantsFinal.filter((v) => v.isActive && Number(v.priceUSD) > 0).length;
+
+      const snapshot = {
+        name: String(updateData.name ?? oldProduct.name),
+        sku: String(updateData.sku ?? oldProduct.sku),
+        categoryId: String(updateData.categoryId ?? oldProduct.categoryId),
+        productType: oldProduct.productType,
+        priceUSD: precioEfectivo,
+        images: imagesFinal,
+        weightKg: updateData.weightKg !== undefined
+          ? (updateData.weightKg === null ? null : Number(updateData.weightKg))
+          : (oldProduct.weightKg !== null ? Number(oldProduct.weightKg) : null),
+        dimensions: (updateData.dimensions !== undefined ? updateData.dimensions : oldProduct.dimensions) as string | null,
+        condition: String(updateData.condition ?? oldProduct.condition),
+        conditionGrade: (updateData.conditionGrade !== undefined ? updateData.conditionGrade : oldProduct.conditionGrade) as string | null,
+        packaging: (updateData.packaging !== undefined ? updateData.packaging : oldProduct.packaging) as string | null,
+        includedItems: (updateData.includedItems !== undefined ? updateData.includedItems : oldProduct.includedItems) as string | null,
+        digitalPlatform: (updateData.digitalPlatform !== undefined ? updateData.digitalPlatform : oldProduct.digitalPlatform) as string | null,
+        deliveryMethod: (updateData.deliveryMethod !== undefined ? updateData.deliveryMethod : oldProduct.deliveryMethod) as string | null,
+        accountFieldLabel: (updateData.accountFieldLabel !== undefined ? updateData.accountFieldLabel : oldProduct.accountFieldLabel) as string | null,
+        activeVariantsWithPriceCount: activeWithPrice,
+      };
+
+      const check = validarParaPublicar(snapshot);
+      if (!check.ok) {
+        return NextResponse.json({
+          error: 'Faltan datos obligatorios para publicar este producto',
+          codigo: 'faltantes_publicacion',
+          faltantes: check.faltantes,
+          producto: snapshot,
+        }, { status: 422 });
+      }
+    }
+
+    const quien = { id: session!.user.id, nombre: nombreDeSesion(session) };
+
     const product = await prisma.$transaction(async (tx) => {
-      // Lo primero: tomar el producto solo si sigue en la versión con que se abrió y fuera de la papelera. Es lo que impide
-      // que dos guardados a la vez se pisen (el segundo no cuenta ninguna fila y se le devuelve el conflicto).
-      const tomado = await tx.product.updateMany({ where: { id, deletedAt: null, ...(base ? { updatedAt: base } : {}) }, data: { updatedAt: new Date() } });
+      const tomado = await tx.product.updateMany({
+        where: { id, deletedAt: null, ...(expectedTxUpdatedAt ? { updatedAt: expectedTxUpdatedAt } : {}) },
+        data: { updatedAt: new Date() },
+      });
       if (tomado.count === 0) throw new ConflictoEdicion();
+
       if (body.brandName !== undefined) updateData.brandId = await resolverMarca(tx, marca.nombre);
-      await tx.product.update({ where: { id }, data: updateData });
+      if (Object.keys(updateData).length > 0) {
+        await tx.product.update({ where: { id }, data: updateData });
+      }
+      if (stockObjetivo !== undefined && stockObjetivo !== oldProduct.stock) {
+        const resStock = await fijarStockExacto(tx, {
+          productId: id,
+          nuevoStock: stockObjetivo,
+          reason: 'ADMIN_EDIT',
+          actorId: quien.id,
+          actorName: quien.nombre,
+          confirmarBajoApartado: body.confirmarBajoApartado === true,
+        });
+        if (!resStock.ok) {
+          if (resStock.motivo === 'bajo_apartado') {
+            throw new BajoApartadoError(resStock.apartado ?? 0, resStock.stockActual ?? oldProduct.stock, stockObjetivo);
+          }
+          throw new ConflictoEdicion();
+        }
+      }
       if (variants) await syncDigitalVariants(tx, id, variants);
-      return tx.product.findUniqueOrThrow({ where: { id }, include: { category: true, digitalVariants: adminVariantsInclude } });
+      return tx.product.findUniqueOrThrow({ where: { id }, include: incluirParaAdmin });
     });
 
     revalidateStorefront();
-    // C-127: la ficha abierta muestra el stock nuevo (y "Agotado") sin recargar
-    if (product.stock !== oldProduct.stock) void publicarStock([id]);
+    if (product.stock !== oldProduct.stock) {
+      void publicarStock([id]);
+      await registrarAccionAdmin(session, 'PRODUCT_STOCK_CHANGED', { type: 'PRODUCT', id }, {
+        origen: 'Edición del producto',
+        producto: product.name,
+        antes: oldProduct.stock,
+        despues: product.stock,
+        delta: product.stock - oldProduct.stock,
+      }, request);
+    }
 
-    // Bitácora (C-104): cambios de precio con el valor anterior y el nuevo
     const precioAntes = Number(oldProduct.priceUSD);
     const precioDespues = Number(product.priceUSD);
     const tachadoAntes = oldProduct.compareAtPriceUSD != null ? Number(oldProduct.compareAtPriceUSD) : null;
@@ -373,73 +627,78 @@ export async function PATCH(
       }, request);
     }
 
-    // C-169: quién cambió qué, y aviso en vivo a quien lo tenga abierto
-    const columnas = clavesCambiadas(oldProduct as unknown as Record<string, unknown>, updateData);
+    const columnas = clavesCambiadas(oldProduct as unknown as Record<string, unknown>, {
+      ...updateData,
+      ...(stockObjetivo !== undefined && stockObjetivo !== oldProduct.stock ? { stock: stockObjetivo } : {}),
+    });
+    if (variants && JSON.stringify(formatVariants(oldProduct.digitalVariants)) !== JSON.stringify(formatVariants(product.digitalVariants))) {
+      columnas.push('digitalVariants');
+    }
+
     if (columnas.length > 0) {
       const campos = nombresDeColumnas(columnas);
       await registrarAccionAdmin(session, 'PRODUCT_UPDATED', { type: 'PRODUCT', id }, { producto: product.name, campos }, request);
-      publicarRecursoCambiado(`product:${id}`, 'actualizado', { id: session!.user.id, nombre: nombreDeSesion(session) }, campos);
+      publicarRecursoCambiado(`product:${id}`, 'actualizado', quien, campos);
     }
 
-    const safeNum = (v: unknown) => v != null ? Number(v) : null;
-    const formattedProduct = {
-      ...product,
-      priceUSD: safeNum(product.priceUSD) ?? 0,
-      priceVES: safeNum(product.priceVES),
-      compareAtPriceUSD: safeNum(product.compareAtPriceUSD),
-      costPerItem: safeNum(product.costPerItem),
-      weightKg: safeNum(product.weightKg),
-      shippingCost: safeNum(product.shippingCost),
-      digitalVariants: formatVariants(product.digitalVariants),
-    };
-
-    return NextResponse.json(formattedProduct);
+    const reservas = await reservasVigentesPorProductos([id]);
+    return NextResponse.json(formatearProducto(product, reservas.get(id) ?? 0));
   } catch (err: unknown) {
-    if (err instanceof ConflictoEdicion) return respuestaDeConflicto((await params).id);
-    const error = err as { code?: string; message?: string };
-    console.error('Error updating product:', error);
-
-    if (error.code === 'P2002') {
+    if (err instanceof BajoApartadoError) {
       return NextResponse.json({
-        error: 'Ya existe un producto con este SKU'
-      }, { status: 400 });
+        error: `Hay ${err.apartado} ${err.apartado === 1 ? 'unidad apartada' : 'unidades apartadas'} por pagos en verificación. Dejar el stock en ${err.nuevoStock} afectaría lo apartado.`,
+        codigo: 'bajo_apartado',
+        apartado: err.apartado,
+        stockActual: err.stockActual,
+        nuevoStock: err.nuevoStock,
+      }, { status: 409 });
+    }
+    if (err instanceof ConflictoEdicion) return respuestaDeConflicto(id);
+
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      const target = Array.isArray(err.meta?.target) ? err.meta.target.join(',') : String(err.meta?.target ?? '');
+      const mensaje = target.includes('slug')
+        ? 'Ya existe un producto con esa dirección (slug)'
+        : target.includes('shortCode')
+          ? 'El código corto chocó con otro producto: intenta guardar de nuevo'
+          : target.includes('supplierSku')
+            ? 'Otro producto de este mismo proveedor ya tiene ese código'
+            : 'Ya existe un producto con este SKU';
+      return NextResponse.json({ error: mensaje }, { status: 400 });
     }
 
-    return NextResponse.json({
-      error: 'Error al actualizar producto'
-    }, { status: 500 });
+    console.error('Error updating product:', err);
+    return NextResponse.json({ error: 'Error al actualizar producto' }, { status: 500 });
   }
 }
 
-// DELETE /api/products/[id] - Mueve el producto a la papelera (C-169). Ya no borra.
-//   ?forzar=1     mover aunque otra persona lo esté editando (el editor pregunta antes)
-//   ?definitivo=1 borrar para siempre: solo el dueño, y solo desde la papelera
+// DELETE /api/products/[id]
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const session = await getServerSession(authOptions);
-
     if (!isAuthorized(session, 'MANAGE_PRODUCTS')) {
-      return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
+      return NextResponse.json({ error: 'No autorizado' }, { status: session ? 403 : 401 });
     }
 
     const { id } = await params;
     const { searchParams } = new URL(request.url);
     const quien = { id: session!.user.id, nombre: nombreDeSesion(session) };
 
-    const product = await prisma.product.findUnique({ where: { id }, select: { id: true, name: true, sku: true, status: true, priceUSD: true, deletedAt: true, eliminadoAt: true } });
+    const product = await prisma.product.findUnique({
+      where: { id },
+      select: { id: true, name: true, sku: true, status: true, priceUSD: true, deletedAt: true, eliminadoAt: true },
+    });
     if (!product) {
       return NextResponse.json({ error: 'Producto no encontrado' }, { status: 404 });
     }
 
     if (searchParams.get('definitivo') === '1') {
-      // Borrar datos de verdad: solo el dueño (decisión del 02/10, igual que Configuración)
       if (!hasPermission(session, 'MANAGE_SETTINGS')) {
         return NextResponse.json({ error: 'Solo el dueño puede borrar para siempre' }, { status: 403 });
       }
-      // C-187: borrar dos veces no hace nada (ni otra línea en la bitácora)
       if (product.eliminadoAt) {
         return NextResponse.json({ message: 'Ya estaba eliminado', conservado: true, yaEstaba: true });
       }
@@ -451,7 +710,6 @@ export async function DELETE(
       await registrarAccionAdmin(session, 'PRODUCT_PURGED', { type: 'PRODUCT', id }, { producto: product.name, sku: product.sku, resultado }, request);
       publicarRecursoCambiado(`product:${id}`, 'eliminado', quien);
       revalidateStorefront();
-      // C-187: antes "Quedó archivado" y el producto volvía a la lista. Ahora sale del panel y su historia sigue completa
       if (resultado === 'conservado') {
         return NextResponse.json({ message: 'Eliminado. Como tiene órdenes, se conserva oculto para que esas órdenes, sus garantías y sus reseñas sigan completas.', conservado: true });
       }
@@ -462,7 +720,6 @@ export async function DELETE(
       return NextResponse.json({ papelera: true, yaEstaba: true, eliminado: product.eliminadoAt !== null, id });
     }
 
-    // Otra persona lo está editando ahora: se avisa antes de sacárselo (con la papelera no se pierde nada, pero se entera)
     const editores = editoresDe(`product:${id}`, quien.id);
     if (editores.length > 0 && searchParams.get('forzar') !== '1') {
       return NextResponse.json({
@@ -478,24 +735,21 @@ export async function DELETE(
     });
     if (movido.count > 0) {
       revalidateStorefront();
-      await registrarAccionAdmin(session, 'PRODUCT_TRASHED', { type: 'PRODUCT', id }, { producto: product.name, sku: product.sku, precio: Number(product.priceUSD), eraEstado: product.status }, request);
+      await registrarAccionAdmin(session, 'PRODUCT_TRASHED', { type: 'PRODUCT', id }, {
+        producto: product.name, sku: product.sku, precio: Number(product.priceUSD), eraEstado: product.status,
+      }, request);
       publicarRecursoCambiado(`product:${id}`, 'papelera', quien);
     }
     return NextResponse.json({ papelera: true, id, message: 'Producto movido a la papelera' });
   } catch (err: unknown) {
-    const error = err as { code?: string; message?: string };
+    const error = err as { code?: string };
     console.error('Error moving product to trash:', error);
-
-    // Handle foreign key constraint errors
     if (error.code === 'P2003') {
       return NextResponse.json({
         error: 'No se puede eliminar el producto porque tiene datos relacionados. Intenta archivarlo.',
-        details: 'El producto tiene registros asociados que no pueden ser eliminados.'
+        details: 'El producto tiene registros asociados que no pueden ser eliminados.',
       }, { status: 400 });
     }
-
-    return NextResponse.json({
-      error: 'Error al eliminar el producto'
-    }, { status: 500 });
+    return NextResponse.json({ error: 'Error al eliminar el producto' }, { status: 500 });
   }
 }

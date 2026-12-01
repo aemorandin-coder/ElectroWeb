@@ -143,10 +143,13 @@ export const authOptions: NextAuthOptions = {
 
             // C-141: con dos pasos activos, la contraseña sola no alcanza. Un código equivocado cuenta como fallo
             // (mismo límite de intentos que la contraseña). Sin dos pasos, el admin entra solo a configurarlos.
-            // C-291: en un dispositivo de confianza vigente de esta cuenta, el código no se pide (la contraseña sí)
-            let dosPasos = false;
+            // C-291: en un dispositivo de confianza vigente de esta cuenta, el código no se pide (la contraseña sí).
+            // En desarrollo local (`next dev`, NODE_ENV=development) se omite para probar el panel sin teléfono;
+            // en producción (`next build` / `next start`) sigue siendo obligatorio.
+            const saltarDosPasosEnDev = process.env.NODE_ENV === 'development';
+            let dosPasos = isAdmin && saltarDosPasosEnDev;
             let segundoPaso: SegundoPaso | undefined;
-            if (isAdmin && (await estadoDosPasos(user.id)).activo) {
+            if (isAdmin && !saltarDosPasosEnDev && (await estadoDosPasos(user.id)).activo) {
               const codigo = credentials.codigo?.trim();
               if (!codigo && (await esDispositivoDeConfianza(user.id))) {
                 dosPasos = true;
@@ -326,7 +329,9 @@ export const authOptions: NextAuthOptions = {
           token.emailVerified = dbUser.emailVerified ? true : false;
           token.sessionVersion = dbUser.sessionVersion;
           // C-141: al activar los dos pasos la sesión pasa a verificada sin volver a entrar
-          if (token.userType === 'admin') token.dosPasos = (await estadoDosPasos(dbUser.id)).activo;
+          if (token.userType === 'admin') {
+            token.dosPasos = process.env.NODE_ENV === 'development' || (await estadoDosPasos(dbUser.id)).activo;
+          }
         }
       }
 

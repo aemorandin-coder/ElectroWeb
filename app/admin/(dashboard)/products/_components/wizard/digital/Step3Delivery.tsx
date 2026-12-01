@@ -74,7 +74,8 @@ export default function DigitalStep3Delivery({ data, onChange, errors }: StepPro
       <div>
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="instructions" className="text-sm font-semibold text-ink">
-            Instrucciones de canje <span className="text-xs font-normal text-muted">(opcional)</span>
+            {isManual ? 'Instrucciones de entrega' : 'Instrucciones de canje'}{' '}
+            <span className="text-xs font-normal text-muted">(opcional)</span>
           </label>
           {platform?.instructions && data.redemptionInstructions !== platform.instructions && (
             <button type="button" onClick={() => onChange({ redemptionInstructions: platform.instructions })} className={`${wizardSecondaryButton} h-9 px-3 text-xs`}>
@@ -87,10 +88,12 @@ export default function DigitalStep3Delivery({ data, onChange, errors }: StepPro
           value={data.redemptionInstructions}
           onChange={(e) => onChange({ redemptionInstructions: e.target.value })}
           rows={6}
-          placeholder={'1. Abre la tienda de la plataforma\n2. Ve a "Canjear código"\n3. Escribe el código'}
+          placeholder={isManual ? '1. Ingresa tu dato de cuenta al comprar\n2. Recibirás la recarga tras confirmar el pago' : '1. Abre la tienda de la plataforma\n2. Ve a "Canjear código"\n3. Escribe el código'}
           className={`${wizardInput()} h-auto resize-y py-2.5`}
         />
-        <p className={wizardHint}>Se muestran en la ficha del producto, en “¿Cómo se canjea?”.</p>
+        <p className={wizardHint}>
+          {isManual ? 'Se muestran en la ficha del producto, en “¿Cómo se entrega?”.' : 'Se muestran en la ficha del producto, en “¿Cómo se canjea?”.'}
+        </p>
       </div>
     </div>
   );

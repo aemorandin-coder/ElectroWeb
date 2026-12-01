@@ -143,24 +143,7 @@ export const MOTIVO_CANCELACION_MINIMO = 10;
 
 export type LineaOrden = { productId: string; quantity: number };
 
-/**
- * Devuelve al stock lo que se había descontado, solo de productos físicos.
- * Antes se devolvía siempre: órdenes sin pagar (que nunca descontaron) y productos digitales
- * terminaban sumando existencias que no existían.
- */
-export async function devolverStock(tx: Prisma.TransactionClient, lineas: LineaOrden[]): Promise<void> {
-  for (const linea of lineas) {
-    const producto = await tx.product.findUnique({
-      where: { id: linea.productId },
-      select: { productType: true },
-    });
-    if (!producto || producto.productType === 'DIGITAL') continue;
-    await tx.product.update({
-      where: { id: linea.productId },
-      data: { stock: { increment: linea.quantity } },
-    });
-  }
-}
+// `devolverStock` vive en `lib/inventario/devolver-stock.ts` (solo servidor): este módulo lo importan componentes cliente.
 
 /**
  * Libera las reservas de esta orden.

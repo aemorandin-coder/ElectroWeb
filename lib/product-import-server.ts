@@ -8,6 +8,7 @@ import { leerAjustesIa } from '@/lib/ia/ajustes';
 import { registrarAtajadas } from '@/lib/ia/atajadas';
 import { revisarDescripcionImportada } from '@/lib/ia/revisar';
 import { prisma } from '@/lib/prisma';
+import { registrarStockInicial } from '@/lib/inventario/stock';
 import { generateShortCode } from '@/lib/short-code';
 import {
   CONDITIONS, CONDITION_HELP, CONDITION_LABEL, DEFAULT_WARRANTY_DAYS, GRADES, GRADE_DEFINITION, GRADE_LABEL, PACKAGINGS, PACKAGING_LABEL,
@@ -148,7 +149,11 @@ export type ImportCreateResult = { id: string; sku: string; name: string } | { e
  * Crea un producto del .json en borrador. Vuelve a revisar todo: la vista previa puede estar vieja
  * (otro admin creó el SKU) o el pedido puede venir armado a mano.
  */
-export async function createImportedProduct(raw: unknown, images: unknown): Promise<ImportCreateResult> {
+export async function createImportedProduct(
+  raw: unknown,
+  images: unknown,
+  actor?: { id?: string | null; nombre?: string | null },
+): Promise<ImportCreateResult> {
   const { draft, errors } = reviewImportItem(raw);
   if (errors.length > 0) return { error: errors[0] };
 
@@ -182,7 +187,7 @@ export async function createImportedProduct(raw: unknown, images: unknown): Prom
       const created = await tx.brand.upsert({ where: { slug: toSlug(brand.name) }, update: {}, create: { name: brand.name, slug: toSlug(brand.name) } });
       brandId = created.id;
     }
-    return tx.product.create({
+    const creado = await tx.product.create({
       data: {
         name: draft.name,
         sku,
@@ -211,6 +216,16 @@ export async function createImportedProduct(raw: unknown, images: unknown): Prom
       },
       select: { id: true, sku: true, name: true },
     });
+    if (draft.stock > 0) {
+      await registrarStockInicial(tx, {
+        productId: creado.id,
+        stock: draft.stock,
+        actorId: actor?.id ?? null,
+        actorName: actor?.nombre ?? null,
+        note: 'Importación (.json)',
+      });
+    }
+    return creado;
   });
   return product;
 }
@@ -263,7 +278,7 @@ export async function buildImportTemplate() {
       'marca: si está en "marcas", escríbela igual. Si no, como aparece en el producto. Si no se ve la marca, null.',
       'nombre: tipo de producto, marca, modelo y un detalle (color, capacidad). Hasta 120 caracteres. Ejemplo: "Audífonos inalámbricos Sony WH-1000XM5, negros".',
       'descripcion: de 2 a 4 párrafos cortos, en español de Venezuela, para el cliente. Sin emojis, sin exagerar y sin prometer nada que no se vea en las fotos o no sea del modelo exacto.',
-      `especificaciones: al menos ${IMPORT_MIN_SPECS}, como {"Nombre": "valor"}. Las del modelo confirmado, de la ficha del fabricante o de lo que se lee en el producto, la caja o la etiqueta, con las cifras y unidades exactas (por ejemplo "Potencia": "650 W"). Las que un comprador compara: capacidad, potencia, medidas, conexiones, compatibilidad, material.`,
+      `especificaciones: se recomiendan al menos ${IMPORT_MIN_SPECS} cuando existan, como {"Nombre": "valor"}. Las del modelo confirmado, de la ficha del fabricante o de lo que se lee en el producto, con cifras y unidades exactas (por ejemplo "Potencia": "650 W"). Nunca las inventes.`,
       'pesoKg y medidasCm (largo, ancho y alto): del paquete como se envía, para calcular el envío. Búscalos para el modelo confirmado (la ficha del fabricante o la de Amazon traen el peso y las medidas del paquete). Solo si no aparecen en ninguna parte, estímalos por un producto igual y escribe en "notas" que son estimados.',
       `condicion: ${CONDITIONS.map((c) => `"${CONDITION_LABEL[c]}"`).join(', ')}. Si no es "Nuevo", son obligatorios "grado" (${GRADES.map((g) => `"${GRADE_LABEL[g]}"`).join(', ')}; en "Caja abierta" es opcional), "empaque" (${PACKAGINGS.map((p) => `"${PACKAGING_LABEL[p]}"`).join(', ')}) e "incluye". Mira las definiciones en "valores".`,
       `En un producto que no es nuevo describe lo que se ve en las fotos: detallesEsteticos (rayones, marcas), incluye y noIncluye. Las pruebas, las horas de uso y la batería las da Andrés: si no te las dice, null. Lleva al menos ${IMPORT_MIN_PHOTOS_SECOND_HAND} fotos reales.`,

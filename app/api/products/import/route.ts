@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { isAuthorized } from '@/lib/auth-helpers';
+import { nombreDeSesion } from '@/lib/edicion/servidor';
 import { createImportedProduct } from '@/lib/product-import-server';
 
 /**
@@ -18,7 +19,10 @@ export async function POST(request: NextRequest) {
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
     }
-    const result = await createImportedProduct(body.producto, body.imagenes);
+    const result = await createImportedProduct(body.producto, body.imagenes, {
+      id: session!.user.id,
+      nombre: nombreDeSesion(session),
+    });
     if ('error' in result) return NextResponse.json({ error: result.error }, { status: 400 });
     return NextResponse.json(result, { status: 201 });
   } catch (err: unknown) {

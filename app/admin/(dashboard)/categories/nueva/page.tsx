@@ -3,16 +3,20 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { hasPermission } from '@/lib/auth-helpers';
 import AsistenteCategoria from '../_components/AsistenteCategoria';
-import { categoriasParaElegir } from '../_components/servidor';
+import { cargarDatosNuevaCategoria } from '../_components/servidor';
 
-// C-249b: una categoría nueva, por pasos (PLAN.md §1.9). Con ?padre=<id>, una subcategoría ("Crear subcategoría").
+// G-79: creación guiada en 2 pasos (PLAN.md §1.9). Con ?padre=<id> preselecciona subcategoría.
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Nueva categoría' };
 
-export default async function PaginaNuevaCategoria({ searchParams }: { searchParams: Promise<{ padre?: string }> }) {
+export default async function PaginaNuevaCategoria({
+  searchParams,
+}: {
+  searchParams: Promise<{ padre?: string }>;
+}) {
   const session = await getServerSession(authOptions);
   if (!hasPermission(session, 'MANAGE_PRODUCTS')) redirect('/admin');
   const { padre } = await searchParams;
-  const categorias = await categoriasParaElegir();
-  return <AsistenteCategoria categoria={null} categorias={categorias} padre={categorias.some((c) => c.id === padre) ? padre : null} />;
+  const { raices, padreInicial } = await cargarDatosNuevaCategoria(padre);
+  return <AsistenteCategoria raices={raices} padreInicial={padreInicial} />;
 }

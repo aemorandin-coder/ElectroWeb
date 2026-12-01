@@ -15,64 +15,82 @@ import {
 // se ven con el mismo dibujo, sin tocar la base. Un nombre que no está en ninguna de las dos listas se ve como "Otros".
 // No se carga ninguna librería: antes un cargador importaba familias enteras de react-icons y lucide, y toda página con
 // un logo de esas familias bajaba la familia completa (el checkout, 4,97 MB de Simple Icons).
+export type CategoryIconGroup =
+  | 'Gaming y digital'
+  | 'Computación'
+  | 'Celulares, audio y foto'
+  | 'Electrónica, redes y energía'
+  | 'Ferretería'
+  | 'General';
+
+export const ICON_GROUPS: CategoryIconGroup[] = [
+  'Gaming y digital',
+  'Computación',
+  'Celulares, audio y foto',
+  'Electrónica, redes y energía',
+  'Ferretería',
+  'General',
+];
+
 export interface CategoryIconOption {
   name: string;
   label: string;
+  group: CategoryIconGroup;
   Icon: IconType;
 }
 
 export const ICON_OPTIONS: CategoryIconOption[] = [
   // Gaming y digital
-  { name: 'IconoGiftCard',         label: 'Gift cards y recargas',   Icon: IconoGiftCard },
-  { name: 'IconoVideojuegos',      label: 'Videojuegos',             Icon: IconoVideojuegos },
-  { name: 'IconoConsola',          label: 'Consolas',                Icon: IconoConsola },
-  { name: 'IconoControl',          label: 'Controles y mandos',      Icon: IconoControl },
-  { name: 'IconoMouse',            label: 'Accesorios gaming',       Icon: IconoMouse },
-  { name: 'IconoPcGaming',         label: 'PC gaming',               Icon: IconoPcGaming },
-  { name: 'IconoSoftware',         label: 'Software',                Icon: IconoSoftware },
-  { name: 'IconoClave',            label: 'Licencias',               Icon: IconoClave },
-  { name: 'IconoDigital',          label: 'Códigos digitales',       Icon: IconoDigital },
+  { name: 'IconoGiftCard',         label: 'Gift cards y recargas',   group: 'Gaming y digital',             Icon: IconoGiftCard },
+  { name: 'IconoVideojuegos',      label: 'Videojuegos',             group: 'Gaming y digital',             Icon: IconoVideojuegos },
+  { name: 'IconoConsola',          label: 'Consolas',                group: 'Gaming y digital',             Icon: IconoConsola },
+  { name: 'IconoControl',          label: 'Controles y mandos',      group: 'Gaming y digital',             Icon: IconoControl },
+  { name: 'IconoMouse',            label: 'Accesorios gaming',       group: 'Gaming y digital',             Icon: IconoMouse },
+  { name: 'IconoPcGaming',         label: 'PC gaming',               group: 'Gaming y digital',             Icon: IconoPcGaming },
+  { name: 'IconoSoftware',         label: 'Software',                group: 'Gaming y digital',             Icon: IconoSoftware },
+  { name: 'IconoClave',            label: 'Licencias',               group: 'Gaming y digital',             Icon: IconoClave },
+  { name: 'IconoDigital',          label: 'Códigos digitales',       group: 'Gaming y digital',             Icon: IconoDigital },
   // Computación
-  { name: 'IconoLaptop',           label: 'Laptops',                 Icon: IconoLaptop },
-  { name: 'IconoPcEscritorio',     label: 'PC de escritorio',        Icon: IconoPcEscritorio },
-  { name: 'IconoMonitor',          label: 'Monitores',               Icon: IconoMonitor },
-  { name: 'IconoChip',             label: 'Componentes de PC',       Icon: IconoChip },
-  { name: 'IconoDiscoDuro',        label: 'Almacenamiento',          Icon: IconoDiscoDuro },
-  { name: 'IconoImpresora',        label: 'Impresoras',              Icon: IconoImpresora },
-  { name: 'IconoServidor',         label: 'Servidores',              Icon: IconoServidor },
+  { name: 'IconoLaptop',           label: 'Laptops',                 group: 'Computación',                  Icon: IconoLaptop },
+  { name: 'IconoPcEscritorio',     label: 'PC de escritorio',        group: 'Computación',                  Icon: IconoPcEscritorio },
+  { name: 'IconoMonitor',          label: 'Monitores',               group: 'Computación',                  Icon: IconoMonitor },
+  { name: 'IconoChip',             label: 'Componentes de PC',       group: 'Computación',                  Icon: IconoChip },
+  { name: 'IconoDiscoDuro',        label: 'Almacenamiento',          group: 'Computación',                  Icon: IconoDiscoDuro },
+  { name: 'IconoImpresora',        label: 'Impresoras',              group: 'Computación',                  Icon: IconoImpresora },
+  { name: 'IconoServidor',         label: 'Servidores',              group: 'Computación',                  Icon: IconoServidor },
   // Celulares, audio y foto
-  { name: 'IconoCelularTableta',   label: 'Celulares y tablets',     Icon: IconoCelularTableta },
-  { name: 'IconoCelular',          label: 'Celulares',               Icon: IconoCelular },
-  { name: 'IconoTableta',          label: 'Tablets',                 Icon: IconoTableta },
-  { name: 'IconoRelojInteligente', label: 'Wearables',               Icon: IconoRelojInteligente },
-  { name: 'IconoAudifonos',        label: 'Audio',                   Icon: IconoAudifonos },
-  { name: 'IconoMicrofono',        label: 'Micrófonos',              Icon: IconoMicrofono },
-  { name: 'IconoParlante',         label: 'Parlantes',               Icon: IconoParlante },
-  { name: 'IconoCamaraFotos',      label: 'Fotografía',              Icon: IconoCamaraFotos },
+  { name: 'IconoCelularTableta',   label: 'Celulares y tablets',     group: 'Celulares, audio y foto',      Icon: IconoCelularTableta },
+  { name: 'IconoCelular',          label: 'Celulares',               group: 'Celulares, audio y foto',      Icon: IconoCelular },
+  { name: 'IconoTableta',          label: 'Tablets',                 group: 'Celulares, audio y foto',      Icon: IconoTableta },
+  { name: 'IconoRelojInteligente', label: 'Wearables',               group: 'Celulares, audio y foto',      Icon: IconoRelojInteligente },
+  { name: 'IconoAudifonos',        label: 'Audio',                   group: 'Celulares, audio y foto',      Icon: IconoAudifonos },
+  { name: 'IconoMicrofono',        label: 'Micrófonos',              group: 'Celulares, audio y foto',      Icon: IconoMicrofono },
+  { name: 'IconoParlante',         label: 'Parlantes',               group: 'Celulares, audio y foto',      Icon: IconoParlante },
+  { name: 'IconoCamaraFotos',      label: 'Fotografía',              group: 'Celulares, audio y foto',      Icon: IconoCamaraFotos },
   // Electrónica, redes y energía
-  { name: 'IconoCircuito',         label: 'Electrónica y repuestos', Icon: IconoCircuito },
-  { name: 'IconoCableUsb',         label: 'Cables y adaptadores',    Icon: IconoCableUsb },
-  { name: 'IconoBateria',          label: 'Energía',                 Icon: IconoBateria },
-  { name: 'IconoRouter',           label: 'Redes',                   Icon: IconoRouter },
-  { name: 'IconoCamaraSeguridad',  label: 'CCTV y seguridad',        Icon: IconoCamaraSeguridad },
-  { name: 'IconoGarantia',         label: 'Protección',              Icon: IconoGarantia },
+  { name: 'IconoCircuito',         label: 'Electrónica y repuestos', group: 'Electrónica, redes y energía', Icon: IconoCircuito },
+  { name: 'IconoCableUsb',         label: 'Cables y adaptadores',    group: 'Electrónica, redes y energía', Icon: IconoCableUsb },
+  { name: 'IconoBateria',          label: 'Energía',                 group: 'Electrónica, redes y energía', Icon: IconoBateria },
+  { name: 'IconoRouter',           label: 'Redes',                   group: 'Electrónica, redes y energía', Icon: IconoRouter },
+  { name: 'IconoCamaraSeguridad',  label: 'CCTV y seguridad',        group: 'Electrónica, redes y energía', Icon: IconoCamaraSeguridad },
+  { name: 'IconoGarantia',         label: 'Protección',              group: 'Electrónica, redes y energía', Icon: IconoGarantia },
   // Ferretería (pack v1.2, C-200)
-  { name: 'IconoFerreteria',       label: 'Ferretería',              Icon: IconoFerreteria },
-  { name: 'IconoTaladro',          label: 'Herramientas eléctricas', Icon: IconoTaladro },
-  { name: 'IconoHerramientas',     label: 'Herramientas manuales',   Icon: IconoHerramientas },
-  { name: 'IconoPintura',          label: 'Pinturas',                Icon: IconoPintura },
-  { name: 'IconoEnchufe',          label: 'Electricidad',            Icon: IconoEnchufe },
-  { name: 'IconoBombillo',         label: 'Iluminación',             Icon: IconoBombillo },
-  { name: 'IconoAgua',             label: 'Bombas y agua',           Icon: IconoAgua },
-  { name: 'IconoJardin',           label: 'Jardín y agro',           Icon: IconoJardin },
-  { name: 'IconoLlave',            label: 'Cerrajería',              Icon: IconoLlave },
-  { name: 'IconoSoldadura',        label: 'Soldadura',               Icon: IconoSoldadura },
+  { name: 'IconoFerreteria',       label: 'Ferretería',              group: 'Ferretería',                   Icon: IconoFerreteria },
+  { name: 'IconoTaladro',          label: 'Herramientas eléctricas', group: 'Ferretería',                   Icon: IconoTaladro },
+  { name: 'IconoHerramientas',     label: 'Herramientas manuales',   group: 'Ferretería',                   Icon: IconoHerramientas },
+  { name: 'IconoPintura',          label: 'Pinturas',                group: 'Ferretería',                   Icon: IconoPintura },
+  { name: 'IconoEnchufe',          label: 'Electricidad',            group: 'Ferretería',                   Icon: IconoEnchufe },
+  { name: 'IconoBombillo',         label: 'Iluminación',             group: 'Ferretería',                   Icon: IconoBombillo },
+  { name: 'IconoAgua',             label: 'Bombas y agua',           group: 'Ferretería',                   Icon: IconoAgua },
+  { name: 'IconoJardin',           label: 'Jardín y agro',           group: 'Ferretería',                   Icon: IconoJardin },
+  { name: 'IconoLlave',            label: 'Cerrajería',              group: 'Ferretería',                   Icon: IconoLlave },
+  { name: 'IconoSoldadura',        label: 'Soldadura',               group: 'Ferretería',                   Icon: IconoSoldadura },
   // General
-  { name: 'IconoServicioTecnico',  label: 'Servicio técnico',        Icon: IconoServicioTecnico },
-  { name: 'IconoConfiguracion',    label: 'Herramientas',            Icon: IconoConfiguracion },
-  { name: 'IconoRegalo',           label: 'Regalos',                 Icon: IconoRegalo },
-  { name: 'IconoPaquete',          label: 'General',                 Icon: IconoPaquete },
-  { name: 'IconoCuadricula',       label: 'Otros',                   Icon: IconoCuadricula },
+  { name: 'IconoServicioTecnico',  label: 'Servicio técnico',        group: 'General',                      Icon: IconoServicioTecnico },
+  { name: 'IconoConfiguracion',    label: 'Herramientas',            group: 'General',                      Icon: IconoConfiguracion },
+  { name: 'IconoRegalo',           label: 'Regalos',                 group: 'General',                      Icon: IconoRegalo },
+  { name: 'IconoPaquete',          label: 'General',                 group: 'General',                      Icon: IconoPaquete },
+  { name: 'IconoCuadricula',       label: 'Otros',                   group: 'General',                      Icon: IconoCuadricula },
 ];
 
 /**
@@ -132,6 +150,18 @@ export function getAutoIcon(categoryName: string): string {
   if (/smartwatch|reloj|wearable/.test(n)) return 'IconoRelojInteligente';
   if (/servidor|server|nas/.test(n)) return 'IconoServidor';
   if (/acceso|periféri|teclado|mouse|ratón/.test(n)) return 'IconoMouse';
+  // Ferretería (C-200 / G-79)
+  if (/ferreter/.test(n)) return 'IconoFerreteria';
+  if (/taladro|esmeril|rotomartillo|lijadora|caladora|sierra/.test(n)) return 'IconoTaladro';
+  if (/herramienta.*el[eé]ctric/.test(n)) return 'IconoTaladro';
+  if (/herramienta|alicate|destornillador|martillo|llave inglesa/.test(n)) return 'IconoHerramientas';
+  if (/pintura|rodillo|brocha/.test(n)) return 'IconoPintura';
+  if (/bombillo|iluminaci|foco|l[aá]mpara|led\b/.test(n)) return 'IconoBombillo';
+  if (/bomba|hidrolavadora|plomer|[aá]gua\b/.test(n)) return 'IconoAgua';
+  if (/jard[ií]n|agro|desmalezadora|motosierra/.test(n)) return 'IconoJardin';
+  if (/cerrajer|candado|cerradura|\bllave\b/.test(n)) return 'IconoLlave';
+  if (/soldadur|soldadora|electrodo/.test(n)) return 'IconoSoldadura';
+  if (/electricidad|enchufe|breaker|tomacorriente/.test(n)) return 'IconoEnchufe';
   return 'IconoCuadricula';
 }
 

@@ -2,32 +2,30 @@ import { notFound, redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { hasPermission } from '@/lib/auth-helpers';
-import { prisma } from '@/lib/prisma';
-import AsistenteCategoria from '../_components/AsistenteCategoria';
-import { categoriasParaElegir } from '../_components/servidor';
+import EditorCategoria from '../_components/EditorCategoria';
+import { cargarDatosEditarCategoria } from '../_components/servidor';
 
-// C-249b: cambiar una categoría, por pasos (PLAN.md §1.9). El último paso dice qué cambia y cuántos productos y
-// subcategorías van con ella; guarda con la versión con que se abrió (C-170).
+// G-79: edición directa en 1 pantalla con vista previa, Antes → Después y OCC.
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Cambiar categoría' };
+export const metadata = { title: 'Editar categoría' };
 
-export default async function PaginaCambiarCategoria({ params }: { params: Promise<{ id: string }> }) {
+export default async function PaginaCambiarCategoria({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const session = await getServerSession(authOptions);
   if (!hasPermission(session, 'MANAGE_PRODUCTS')) redirect('/admin');
   const { id } = await params;
-  const [c, categorias] = await Promise.all([
-    prisma.category.findUnique({ where: { id }, include: { _count: { select: { products: { where: { eliminadoAt: null } }, children: true } } } }),
-    categoriasParaElegir(),
-  ]);
-  if (!c) notFound();
+  const datos = await cargarDatosEditarCategoria(id);
+  if (!datos) notFound();
+
   return (
-    <AsistenteCategoria
-      key={c.updatedAt.toISOString()}
-      categoria={{
-        id: c.id, name: c.name, slug: c.slug, description: c.description, image: c.image, icon: c.icon, color: c.color, parentId: c.parentId,
-        isDepartment: c.isDepartment, updatedAt: c.updatedAt.toISOString(), productos: c._count.products, subcategorias: c._count.children,
-      }}
-      categorias={categorias}
+    <EditorCategoria
+      key={datos.categoria.updatedAt}
+      inicial={datos.categoria}
+      raices={datos.raices}
+      todas={datos.todas}
     />
   );
 }

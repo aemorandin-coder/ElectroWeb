@@ -11,6 +11,7 @@ import { mejorOferta } from '@/lib/promotions-core';
 import { visibleProducts } from '@/lib/queries/home';
 import { buscarEnCatalogo } from '@/lib/queries/busqueda-catalogo';
 import { ORIGEN_TIENDA_CIUDAD, ORIGEN_TIENDA_ESTADO, slugEstado } from '@/lib/origen';
+import { ordenarCategoriasLista } from '@/lib/validations/category';
 
 export const CATALOG_PAGE_SIZE = 24;
 const MAX_PRICE = 10_000_000;
@@ -97,6 +98,22 @@ export function catalogHref(params: CatalogParams, changes: Partial<CatalogParam
   if (!('page' in changes)) next.page = 1;
   // Sin búsqueda no hay "relevancia": al quitarla, el orden vuelve al más reciente
   if (!next.search && next.sort === 'relevancia') next.sort = 'recientes';
+  // G-79: si solo hay categoría sin filtros, búsqueda, orden ni paginación extra, usar siempre la URL canónica /categorias/<slug>
+  if (
+    next.category &&
+    !next.search &&
+    next.min === null &&
+    next.max === null &&
+    !next.offers &&
+    !next.inStock &&
+    !next.type &&
+    !next.condition &&
+    !next.desde &&
+    next.sort === ordenPorDefecto('') &&
+    next.page === 1
+  ) {
+    return `/categorias/${next.category}`;
+  }
   const query = new URLSearchParams();
   if (next.search) query.set('search', next.search);
   if (next.category) query.set('category', next.category);
@@ -192,6 +209,9 @@ export interface CatalogCategoryFacet {
   name: string;
   slug: string;
   count: number;
+  isDepartment?: boolean;
+  sortOrder?: number;
+  hijos?: Array<{ id: string; name: string; slug: string; count: number; sortOrder?: number }>;
 }
 
 /** Categoría elegida: además del conteo, ícono y descripción para el encabezado (C-54). */
@@ -208,7 +228,15 @@ export interface CatalogCurrentCategory extends CatalogCategoryFacet {
     description: string | null;
     hijos: Array<{ id: string; name: string; slug: string; icon: string | null; count: number }>;
   } | null;
-  /** C-200: la categoría madre, para la miga de pan ("Productos › Ferretería › Pinturas") */
+  /** G-79: grupo padre (departamento o categoría principal de tecnología) si tiene subcategorías con productos */
+  grupo: {
+    id: string;
+    name: string;
+    slug: string;
+    isDepartment: boolean;
+    hijos: Array<{ id: string; name: string; slug: string; icon: string | null; count: number }>;
+  } | null;
+  /** C-200: la categoría madre, para la miga de pan ("Productos › Categorías › Ferretería › Pinturas") */
   parent: { name: string; slug: string } | null;
 }
 
@@ -285,7 +313,7 @@ export async function getCatalog(params: CatalogParams): Promise<CatalogResult> 
   const enOrden = await idsEnOrden(where, params, coincidencias);
   const idsDeLaPagina = enOrden?.slice((page - 1) * CATALOG_PAGE_SIZE, page * CATALOG_PAGE_SIZE) ?? null;
 
-  const [filas, categoryRows, selected] = await Promise.all([
+  const [filas, allCategoryRows, selected] = await Promise.all([
     idsDeLaPagina
       ? prisma.product.findMany({ where: { id: { in: idsDeLaPagina } }, include: publicProductInclude })
       : prisma.product.findMany({
@@ -296,15 +324,15 @@ export async function getCatalog(params: CatalogParams): Promise<CatalogResult> 
           take: CATALOG_PAGE_SIZE,
         }),
     prisma.category.findMany({
-      where: { id: { in: counts.map((c) => c.categoryId) } },
-      select: { id: true, name: true, slug: true },
+      select: { id: true, name: true, slug: true, parentId: true, isDepartment: true, sortOrder: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     }),
     params.category ? prisma.category.findUnique({
       where: { slug: params.category },
       select: {
-        id: true, name: true, slug: true, icon: true, description: true, isDepartment: true,
-        children: { select: { id: true, name: true, slug: true, icon: true } },
-        parent: { select: { name: true, slug: true, description: true, isDepartment: true, children: { select: { id: true, name: true, slug: true, icon: true } } } },
+        id: true, name: true, slug: true, icon: true, description: true, isDepartment: true, sortOrder: true,
+        children: { select: { id: true, name: true, slug: true, icon: true, sortOrder: true } },
+        parent: { select: { id: true, name: true, slug: true, description: true, isDepartment: true, sortOrder: true, children: { select: { id: true, name: true, slug: true, icon: true, sortOrder: true } } } },
       },
     }) : null,
   ]);
@@ -315,10 +343,37 @@ export async function getCatalog(params: CatalogParams): Promise<CatalogResult> 
     : filas;
 
   const countById = new Map(counts.map((c) => [c.categoryId, c._count.categoryId]));
-  const categories = categoryRows
-    .map((c) => ({ ...c, count: countById.get(c.id) ?? 0 }))
-    .filter((c) => c.count > 0)
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'es'));
+  const hijosPorPadre = new Map<string, typeof allCategoryRows>();
+  for (const cat of allCategoryRows) {
+    if (cat.parentId) {
+      hijosPorPadre.set(cat.parentId, [...(hijosPorPadre.get(cat.parentId) ?? []), cat]);
+    }
+  }
+  const categories = ordenarCategoriasLista(
+    allCategoryRows
+      .filter((c) => c.parentId === null)
+      .map((raiz) => {
+        const hijos = ordenarCategoriasLista(
+          (hijosPorPadre.get(raiz.id) ?? [])
+            .map((h) => ({ id: h.id, name: h.name, slug: h.slug, sortOrder: h.sortOrder, count: countById.get(h.id) ?? 0, productCount: countById.get(h.id) ?? 0 }))
+            .filter((h) => h.count > 0),
+        ).map(({ id, name, slug, count, sortOrder }) => ({ id, name, slug, count, sortOrder }));
+        const totalRaiz = (countById.get(raiz.id) ?? 0) + hijos.reduce((s, h) => s + h.count, 0);
+        return {
+          id: raiz.id,
+          name: raiz.name,
+          slug: raiz.slug,
+          isDepartment: raiz.isDepartment,
+          sortOrder: raiz.sortOrder,
+          count: totalRaiz,
+          productCount: totalRaiz,
+          hijos,
+        };
+      })
+      .filter((c) => c.count > 0),
+  ).map(({ id, name, slug, isDepartment, sortOrder, count, hijos }) => ({
+    id, name, slug, isDepartment, sortOrder, count, hijos,
+  }));
 
   return {
     products: await conOfertas(rows.map(toPublicProduct)),
@@ -335,28 +390,47 @@ export async function getCatalog(params: CatalogParams): Promise<CatalogResult> 
   };
 }
 
+type HijoBase = { id: string; name: string; slug: string; icon: string | null; sortOrder: number };
 type CategoriaDeLaBase = {
-  id: string; name: string; slug: string; icon: string | null; description: string | null; isDepartment: boolean;
-  children: Array<{ id: string; name: string; slug: string; icon: string | null }>;
-  parent: { name: string; slug: string; description: string | null; isDepartment: boolean; children: Array<{ id: string; name: string; slug: string; icon: string | null }> } | null;
+  id: string; name: string; slug: string; icon: string | null; description: string | null; isDepartment: boolean; sortOrder: number;
+  children: HijoBase[];
+  parent: { id: string; name: string; slug: string; description: string | null; isDepartment: boolean; sortOrder: number; children: HijoBase[] } | null;
 };
 
-/** C-200: la categoría elegida, con el conteo de ella y sus subcategorías y, si es de un departamento aparte, sus chips */
+/** C-200 / G-79: categoría elegida con conteo sumado de hijas y chips para cualquier padre (departamento o tecnología) */
 function categoriaElegida(c: CategoriaDeLaBase, countById: Map<string, number>): CatalogCurrentCategory {
   const contar = (id: string) => countById.get(id) ?? 0;
-  const conConteo = (hijos: CategoriaDeLaBase['children']) => hijos
-    .map((h) => ({ ...h, count: contar(h.id) }))
-    .filter((h) => h.count > 0)
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'es'));
+  const conConteo = (hijos: HijoBase[]) =>
+    ordenarCategoriasLista(
+      hijos
+        .map((h) => ({ id: h.id, name: h.name, slug: h.slug, icon: h.icon, sortOrder: h.sortOrder, count: contar(h.id), productCount: contar(h.id) }))
+        .filter((h) => h.count > 0),
+    ).map(({ id, name, slug, icon, count }) => ({ id, name, slug, icon, count }));
+
+  const hijosDirectos = conConteo(c.children);
   const departamento = c.isDepartment
-    ? { name: c.name, slug: c.slug, description: c.description, hijos: conConteo(c.children) }
+    ? { name: c.name, slug: c.slug, description: c.description, hijos: hijosDirectos }
     : c.parent?.isDepartment
       ? { name: c.parent.name, slug: c.parent.slug, description: c.parent.description, hijos: conConteo(c.parent.children) }
       : null;
+
+  const grupoBase = c.parent ?? c;
+  const hijosGrupo = c.parent ? conConteo(c.parent.children) : hijosDirectos;
+  const grupo = hijosGrupo.length > 0
+    ? { id: grupoBase.id, name: grupoBase.name, slug: grupoBase.slug, isDepartment: grupoBase.isDepartment, hijos: hijosGrupo }
+    : null;
+
   return {
-    id: c.id, name: c.name, slug: c.slug, icon: c.icon, description: c.description,
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    icon: c.icon,
+    description: c.description,
+    isDepartment: c.isDepartment,
+    sortOrder: c.sortOrder,
     count: contar(c.id) + c.children.reduce((suma, h) => suma + contar(h.id), 0),
     departamento,
+    grupo,
     parent: c.parent ? { name: c.parent.name, slug: c.parent.slug } : null,
   };
 }
@@ -368,6 +442,8 @@ export interface CategorySummary {
   description: string | null;
   /** Hasta 4 marcas, primero las que tienen más productos */
   brands: string[];
+  /** G-79: true si tiene al menos 1 producto visible (para emitir noindex si está vacía) */
+  hasVisibleProducts: boolean;
 }
 
 /**
@@ -377,22 +453,30 @@ export interface CategorySummary {
 export const getCategorySummary = cache(async (slug: string): Promise<CategorySummary | null> => {
   const category = await prisma.category.findUnique({ where: { slug }, select: { id: true, name: true, slug: true, description: true, children: { select: { id: true } } } });
   if (!category) return null;
-  const byBrand = await prisma.product.groupBy({
-    by: ['brandId'],
-    // C-200: con las de sus subcategorías (el departamento Ferretería no tiene productos propios)
-    where: await visibleProducts({ categoryId: { in: [category.id, ...category.children.map((c) => c.id)] }, brandId: { not: null } }),
-    _count: { brandId: true },
-    orderBy: { _count: { brandId: 'desc' } },
-    take: 4,
-  });
-  const ids = byBrand.map((row) => row.brandId).filter((id): id is string => Boolean(id));
-  const names = ids.length > 0 ? await prisma.brand.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+  const ids = [category.id, ...category.children.map((c) => c.id)];
+  const [byBrand, unoVisible] = await Promise.all([
+    prisma.product.groupBy({
+      by: ['brandId'],
+      // C-200: con las de sus subcategorías (el departamento Ferretería no tiene productos propios)
+      where: await visibleProducts({ categoryId: { in: ids }, brandId: { not: null } }),
+      _count: { brandId: true },
+      orderBy: { _count: { brandId: 'desc' } },
+      take: 4,
+    }),
+    prisma.product.findFirst({
+      where: await visibleProducts({ categoryId: { in: ids } }),
+      select: { id: true },
+    }),
+  ]);
+  const idsMarcas = byBrand.map((row) => row.brandId).filter((id): id is string => Boolean(id));
+  const names = idsMarcas.length > 0 ? await prisma.brand.findMany({ where: { id: { in: idsMarcas } }, select: { id: true, name: true } }) : [];
   const nameById = new Map(names.map((brand) => [brand.id, brand.name]));
   return {
     name: category.name,
     slug: category.slug,
     description: category.description?.trim() || null,
-    brands: ids.map((id) => nameById.get(id)).filter((name): name is string => Boolean(name)),
+    brands: idsMarcas.map((id) => nameById.get(id)).filter((name): name is string => Boolean(name)),
+    hasVisibleProducts: Boolean(unoVisible),
   };
 });
 

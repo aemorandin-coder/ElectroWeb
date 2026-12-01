@@ -6,7 +6,7 @@ import { isSecondHand, warrantyDaysFor } from '@/lib/product-condition';
 import { prisma } from '@/lib/prisma';
 import { legacyDigitalVariants } from '@/lib/dto/product';
 import { parseProductImages } from '@/lib/product-utils';
-import { buscarCupon, getOfertasVigentes, toRule } from '@/lib/promotions';
+import { buscarCupon, expandirRegla, getOfertasVigentes, toRule } from '@/lib/promotions';
 import { mejorOferta, repartirCupon, type LineaParaCupon } from '@/lib/promotions-core';
 import { formatUSD } from '@/lib/currency';
 import {
@@ -350,7 +350,7 @@ export async function quoteOrder(
     if (!cupon || !cupon.ok) {
       coupon = { code, applied: false, savingsUSD: 0, message: cupon && !cupon.ok ? cupon.mensaje : 'Ese código no es válido.', promotionId: null };
     } else {
-      const regla = toRule(cupon.promo);
+      const regla = await expandirRegla(toRule(cupon.promo));
       // C-119: los usados, reacondicionados y de caja abierta no llevan cupón (decisión de Andrés); las ofertas sí
       const lineasCupon: LineaParaCupon[] = lines
         .map((l, i) => ({

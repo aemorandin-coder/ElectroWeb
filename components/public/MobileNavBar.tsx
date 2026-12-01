@@ -46,7 +46,7 @@ export default function MobileNavBar() {
   // C-200: los departamentos aparte (Ferretería) van primero en "Más"
   const departamentos = useNavDepartamentos();
   const drawerItems = [
-    ...departamentos.map((d) => ({ href: `/categorias/${d.slug}`, label: d.name, icono: <IconoDeCategoria iconName={d.icon} className="h-5 w-5 shrink-0" /> })),
+    ...departamentos.map((d) => ({ href: `/categorias/${d.slug}`, label: d.name, icono: <IconoDeCategoria iconName={d.icon} categoryName={d.name} className="h-5 w-5 shrink-0" /> })),
     ...DRAWER_ITEMS.map(({ href, label, Icon }) => ({ href, label, icono: <Icon className="h-5 w-5 shrink-0" aria-hidden /> })),
   ];
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);

@@ -4,6 +4,7 @@
 import { cache } from 'react';
 import type { Prisma, Promotion } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { expandirCategoryIds } from '@/lib/categorias/arbol';
 import type { PublicProduct } from '@/lib/dto/product';
 import { aplicaA, mejorOferta, normalizarCodigo, type PromotionRule } from '@/lib/promotions-core';
 
@@ -34,10 +35,16 @@ export function toRule(p: Promotion): PromotionRule {
   };
 }
 
+/** Expande las categorías padre/departamento de una regla hacia todas sus subcategorías directas (G-79). */
+export async function expandirRegla(regla: PromotionRule): Promise<PromotionRule> {
+  if (regla.scope !== 'CATEGORY' || regla.categoryIds.length === 0) return regla;
+  return { ...regla, categoryIds: await expandirCategoryIds(regla.categoryIds) };
+}
+
 /** Ofertas automáticas vigentes (una consulta por petición). */
 export const getOfertasVigentes = cache(async (): Promise<PromotionRule[]> => {
   const rows = await prisma.promotion.findMany({ where: { ...vigentes(new Date()), kind: 'AUTOMATIC' } });
-  return rows.filter((p) => !agotada(p)).map(toRule);
+  return Promise.all(rows.filter((p) => !agotada(p)).map((p) => expandirRegla(toRule(p))));
 });
 
 /** Cupones públicos vigentes: la ficha y el carrito los ofrecen con "Aplicar cupón". */
@@ -46,7 +53,7 @@ export const getCuponesPublicos = cache(async (): Promise<PromotionRule[]> => {
     where: { ...vigentes(new Date()), kind: 'COUPON', isPublic: true, code: { not: null } },
     orderBy: { createdAt: 'desc' },
   });
-  return rows.filter((p) => !agotada(p)).map(toRule);
+  return Promise.all(rows.filter((p) => !agotada(p)).map((p) => expandirRegla(toRule(p))));
 });
 
 export type EstadoCupon =

@@ -10,8 +10,8 @@ import { prisma } from '@/lib/prisma';
 import { patron, sinAcentos } from '@/lib/busqueda-sql';
 import { normalizar, puntaje, seParece, terminosDeBusqueda } from '@/lib/cotizaciones/busqueda';
 
-/** Cada palabra puede estar en el nombre, la descripción, el código (SKU o de barras), la marca o la categoría ("teclado aoas") */
-const TEXTO = sinAcentos(Prisma.sql`concat_ws(' ', p."name", p."description", p."sku", p."barcode", b."name", c."name")`);
+/** Cada palabra puede estar en el nombre, la descripción, el código (SKU o de barras), la marca, la categoría o su categoría madre ("ferreteria") */
+const TEXTO = sinAcentos(Prisma.sql`concat_ws(' ', p."name", p."description", p."sku", p."barcode", b."name", c."name", cp."name")`);
 
 /** Tope de ids que se pasan a la consulta del catálogo */
 const TOPE_COINCIDENCIAS = 3000;
@@ -53,6 +53,7 @@ export async function buscarEnCatalogo(busqueda: string): Promise<CoincidenciasC
     FROM "products" p
     LEFT JOIN "brands" b ON b."id" = p."brandId"
     LEFT JOIN "categories" c ON c."id" = p."categoryId"
+    LEFT JOIN "categories" cp ON cp."id" = c."parentId"
     WHERE p."status" = 'PUBLISHED' AND ${Prisma.join(condiciones, ' AND ')}
     LIMIT ${TOPE_COINCIDENCIAS}`;
   if (exactos.length > 0) return { ids: porRelevancia(exactos, busqueda, terminos), aproximado: false };
@@ -60,12 +61,20 @@ export async function buscarEnCatalogo(busqueda: string): Promise<CoincidenciasC
   // Sin coincidencia exacta: cada palabra debe estar escrita igual o parecerse a alguna palabra del producto
   const todos = await prisma.product.findMany({
     where: { status: 'PUBLISHED' },
-    select: { id: true, name: true, sku: true, barcode: true, createdAt: true, brand: { select: { name: true } }, category: { select: { name: true } } },
+    select: {
+      id: true,
+      name: true,
+      sku: true,
+      barcode: true,
+      createdAt: true,
+      brand: { select: { name: true } },
+      category: { select: { name: true, parent: { select: { name: true } } } },
+    },
     take: TOPE_PARECIDOS,
   });
   const parecidos: Candidato[] = todos
     .filter((p) => {
-      const texto = normalizar(`${p.name} ${p.brand?.name ?? ''} ${p.category?.name ?? ''}`);
+      const texto = normalizar(`${p.name} ${p.brand?.name ?? ''} ${p.category?.name ?? ''} ${p.category?.parent?.name ?? ''}`);
       const palabras = texto.split(/[^a-z0-9ñ]+/).filter(Boolean);
       return terminos.every((t) => texto.includes(t) || seParece(t, palabras));
     })

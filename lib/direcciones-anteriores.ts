@@ -46,3 +46,53 @@ export async function direccionActual(slug: string, ahora = Date.now()): Promise
   if (enUso || !dueno || dueno.slug === slug) { cache = null; return null; }
   return dueno.slug;
 }
+
+// G-79: slugs anteriores de categorías fusionadas → redirección 308 hacia la categoría destino en proxy.ts.
+// Se almacena en globalThis para compartir la invalidación inmediata entre los chunks de Route Handlers y proxy.ts.
+type CacheCategoriasState = {
+  cache: { anteriores: Set<string>; expira: number } | null;
+  cargando: Promise<Set<string>> | null;
+};
+
+const globalDirCat = globalThis as unknown as { __esDirCategorias?: CacheCategoriasState };
+const dirCatState: CacheCategoriasState =
+  globalDirCat.__esDirCategorias ?? (globalDirCat.__esDirCategorias = { cache: null, cargando: null });
+
+async function cargarCategorias(): Promise<Set<string>> {
+  try {
+    const filas = await prisma.category.findMany({
+      where: { previousSlugs: { isEmpty: false } },
+      select: { previousSlugs: true },
+    });
+    return new Set(filas.flatMap((f) => f.previousSlugs));
+  } catch (error) {
+    console.error('Direcciones anteriores de categorías:', error);
+    return new Set();
+  }
+}
+
+/** El slug vigente de la categoría que absorbió `slug`, o null si no es una dirección anterior. */
+export async function direccionActualCategoria(slug: string, ahora = Date.now()): Promise<string | null> {
+  if (!dirCatState.cache || dirCatState.cache.expira <= ahora) {
+    dirCatState.cargando ??= cargarCategorias().finally(() => { dirCatState.cargando = null; });
+    const anteriores = await dirCatState.cargando;
+    dirCatState.cache = { anteriores, expira: ahora + CACHE_MS };
+  }
+  if (!dirCatState.cache.anteriores.has(slug)) return null;
+
+  const [enUso, dueno] = await Promise.all([
+    prisma.category.findUnique({ where: { slug }, select: { id: true } }),
+    prisma.category.findFirst({
+      where: { previousSlugs: { has: slug } },
+      select: { slug: true },
+      orderBy: { updatedAt: 'desc' },
+    }),
+  ]).catch(() => [null, null] as const);
+  if (enUso || !dueno || dueno.slug === slug) { dirCatState.cache = null; return null; }
+  return dueno.slug;
+}
+
+/** Limpia en memoria el caché de slugs de categorías tras fusionar en el mismo proceso. */
+export function invalidarCacheDireccionesCategorias(): void {
+  dirCatState.cache = null;
+}

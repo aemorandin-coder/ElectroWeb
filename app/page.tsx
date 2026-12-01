@@ -70,7 +70,7 @@ export default async function Home() {
     getBestSellers(90, 24),
     getRecienLlegados(120),
     getCodigosDigitales(POR_ESTANTE),
-    getTopCategoriesWithProducts(12, 16),
+    getTopCategoriesWithProducts(8, 16),
     getActivePaymentMethodKinds(),
     getHotAd(),
     getSaludoNavidad(),

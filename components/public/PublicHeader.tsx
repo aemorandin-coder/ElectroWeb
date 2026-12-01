@@ -121,7 +121,7 @@ function PublicHeader() {
           {/* C-200: cada departamento aparte (Ferretería), al lado de Ofertas. Sin productos publicados no sale */}
           {departamentos.map((d) => (
             <Link key={d.id} href={`/categorias/${d.slug}`} className={navLinkClass(`/categorias/${d.slug}`)} aria-current={isActive(`/categorias/${d.slug}`) ? 'page' : undefined}>
-              <IconoDeCategoria iconName={d.icon} className="mr-1 h-4 w-4" /> {d.name}
+              <IconoDeCategoria iconName={d.icon} categoryName={d.name} className="mr-1 h-4 w-4" /> {d.name}
             </Link>
           ))}
           <Link href="/gift-cards" className={navLinkClass('/gift-cards')} aria-current={isActive('/gift-cards') ? 'page' : undefined}>

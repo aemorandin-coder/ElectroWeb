@@ -67,7 +67,11 @@ export function leerParamsLista(sp: URLSearchParams): ParamsLista {
 
 function sqlFaceta(p: ParamsLista): Prisma.Sql {
   const partes: Prisma.Sql[] = [Prisma.sql`p."deletedAt" IS NULL`];
-  if (p.categoria) partes.push(Prisma.sql`p."categoryId" = ${p.categoria}`);
+  if (p.categoria) {
+    partes.push(
+      Prisma.sql`(p."categoryId" = ${p.categoria} OR p."categoryId" IN (SELECT id FROM "categories" WHERE "parentId" = ${p.categoria}))`,
+    );
+  }
   if (p.proveedor === 'ninguno') partes.push(Prisma.sql`p."supplierId" IS NULL`);
   else if (p.proveedor) partes.push(Prisma.sql`p."supplierId" = ${p.proveedor}`);
   const patrones = p.q ? patronesDeBusqueda(p.q) : [];

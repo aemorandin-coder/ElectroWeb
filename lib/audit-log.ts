@@ -32,6 +32,11 @@ export type AuditAction =
     // C-170: cualquier registro editable del panel (promotor, categoría, oferta, cotización…)
     | 'PANEL_RECORD_UPDATED'
     | 'PANEL_RECORD_RESOLVED'
+    // G-79: ciclo de vida de categorías
+    | 'CATEGORY_CREATED'
+    | 'CATEGORY_DELETED'
+    | 'CATEGORY_MERGED'
+    | 'CATEGORY_REORDERED'
     // C-169: papelera de productos
     | 'PRODUCT_TRASHED'
     | 'PRODUCT_RESTORED'

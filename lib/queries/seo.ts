@@ -51,10 +51,11 @@ export async function getCategoriesWithProducts(): Promise<CategoryWithCount[]> 
     where: { OR: [{ id: { in: ids } }, { children: { some: { id: { in: ids } } } }] },
     select: { id: true, name: true, slug: true, updatedAt: true, parentId: true },
   });
+  const byId = new Map(rows.map((r) => [r.id, r]));
   // Cada una cuenta lo suyo y lo de sus subcategorías
   const suma = new Map<string, { count: number; ultimo: Date | null }>();
   for (const c of counts) {
-    const madre = rows.find((r) => r.id === c.categoryId)?.parentId ?? null;
+    const madre = byId.get(c.categoryId)?.parentId ?? null;
     for (const destino of madre ? [c.categoryId, madre] : [c.categoryId]) {
       const s = suma.get(destino) ?? { count: 0, ultimo: null };
       const ultimo = c._max.updatedAt;

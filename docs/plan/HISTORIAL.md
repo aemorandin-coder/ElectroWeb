@@ -1,9 +1,33 @@
 # Historial de subidas y detalle por tarea
 
-> **Registro, no lista de pendientes.** Todo lo de este archivo está en producción desde la fecha de su título (producción: versión `v1.0.0-rc.125`, comprobada el 01/12/2026).
+> **Registro, no lista de pendientes.** Todo lo de este archivo está en producción desde la fecha de su título (producción: versión `v1.0.0-rc.126`, comprobada el 01/12/2026).
 > Lo que falta por subir y por hacer está en [`SIGUIENTE.md`](./SIGUIENTE.md). Cómo se sube y cómo se prueba, en [`OPERACION.md`](./OPERACION.md). El plan completo, en [`PLAN.md`](./PLAN.md).
 > Cada bloque conserva el SQL que se aplicó y las pruebas que se dieron entonces: sirven para repetir una comprobación o para saber qué cambió en la base. Lo más nuevo va arriba.
 > De antes del 29/09 no hay bloque aquí: el detalle está en el `estado/C-XX.md` de cada tarea.
+
+
+## 01/12 · G-79: Categorías 2.0 (visibilidad automática, árbol, editor directo, fusión 308, orden manual y 2 niveles) (de rc.125 a `v1.0.0-rc.126`)
+Subida a producción por SSH (`ssh electroshop`, respaldo previo `~/respaldo-antes-rc126.dump` de `1.5M`, `npx prisma db push --skip-generate --accept-data-loss=false` tras verificar SQL 100 % aditivo y `bash scripts/deploy.sh --sin-pull`). Comprobada en el servidor y desde fuera el 01/12/2026 (`git describe --tags` `v1.0.0-rc.126`, PM2 `electroshop` `online` en `.next-b` sobre `127.0.0.1:3000` sin errores de aplicación, `https://electroshopve.com/` `200`, `/categorias` `200`, guarda de versión C-203 `/categorias` `204`, `/productos` `200`, `/admin/categories` sin sesión `307`, `POST /api/admin/categories/orden` sin sesión `401`, `/api/categories` `200` con 25 categorías y lista blanca estricta `PublicCategoryDTO` (`DTO_BAD_KEYS=[]`), y Open Graph `facebookexternalhit/1.1` + `WhatsApp/2.24` sobre `/og/pagina/categorias?v=305279b29c` respondiendo `200 image/jpeg` de `74.8 KB`).
+
+**Falta que el equipo lo confirme** (`SIGUIENTE.md`, "Por confirmar de rc.126"): revisar en escritorio y teléfono (`360 px`) el nuevo árbol de `/admin/categories` (estado real `Visible`/`Oculta`, reordenamiento `Subir`/`Bajar`, hoja modal en móvil), el alta en 2 pasos (`/admin/categories/nueva`), el editor directo en 1 pantalla (`/admin/categories/[id]` con `Antes → Después`), la fusión con redirección `308` y `/categorias` ocultando vacías.
+
+### El bloque que se subió: `v1.0.0-rc.126` (G-79)
+- **Commit:** `dac5f91d` (merge de `gemini/G-79` `[f77c6df5]`, etiqueta `v1.0.0-rc.126`).
+- **G-79 · Categorías 2.0 (`Productos 2.1.0`, `Tienda 1.28.0`, `Ofertas y cupones 1.4.2`, `Órdenes y pagos 1.9.3`, `Marco del panel 1.24.3`, `Reportes y seguridad 1.2.2`):**
+  - Visibilidad automática en `/categorias` (oculta categorías con `0` publicados) y sello real **Visible en tienda** / **Oculta en tienda** en el panel, retirando imagen propia y selector de 4 azules (A1–A3).
+  - Gestor en árbol (`GestorCategorias.tsx`, Server Component `categories/page.tsx`) con maestro-detalle en escritorio, hoja modal en móvil (`< lg`), 4 filtros compactos, buscador sin acentos, flechas de orden manual (`/api/admin/categories/orden`), presencia en vivo SSE y acceso directo `"Agregar producto aquí"` (`/admin/products/new?categoria=`).
+  - Creación guiada en 2 pasos (`AsistenteCategoria.tsx`), selector de íconos propios por 6 rubros (`SelectorIconoCategoria.tsx`), editor directo en 1 pantalla (`EditorCategoria.tsx`) con vista previa en vivo, OCC (`409`) y confirmación `Antes → Después` + impacto, y eliminación/fusión atómica (`ModalEliminarCategoria.tsx`) con redirección HTTP `308` inmediata (`lib/direcciones-anteriores.ts` + `proxy.ts`).
+  - Jerarquía estricta de 2 niveles (`lib/categorias/arbol.ts`), subcategorías también en Tecnología (chips y filtro lateral jerárquico) y expansión automática padre → subcategorías en promociones, cotizaciones, búsqueda del catálogo, filtro de productos del panel y mosaicos Open Graph.
+- **SQL aditivo aplicado** (cero `DROP` y cero `ALTER ... TYPE`, sin variables de entorno nuevas ni cron):
+```sql
+ALTER TABLE "categories" ADD COLUMN "previousSlugs" TEXT[] DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN "sortOrder" INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX "categories_parentId_idx" ON "categories"("parentId");
+CREATE INDEX "categories_isDepartment_sortOrder_idx" ON "categories"("isDepartment", "sortOrder");
+CREATE INDEX "products_status_categoryId_idx" ON "products"("status", "categoryId");
+CREATE INDEX "products_categoryId_deletedAt_idx" ON "products"("categoryId", "deletedAt");
+```
+- **Vuelta atrás** (si hiciera falta, en la terminal del servidor): `cd /var/www/electroshopve && git reset --hard v1.0.0-rc.125 && npm install && bash scripts/deploy.sh --sin-pull` (las columnas e índices aditivos no afectan a `rc.125`).
 
 
 ## 01/12 · G-78: Productos 2.0 (stock/precio directo, Kardex, editor por pestañas, edición en lote, carga .json y retiro SADES) (de rc.124 a `v1.0.0-rc.125`)

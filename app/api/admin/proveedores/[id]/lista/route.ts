@@ -6,6 +6,9 @@ import { prisma } from '@/lib/prisma';
 import { registrarAccionAdmin } from '@/lib/audit-log';
 import { revalidateStorefront } from '@/lib/revalidate-storefront';
 import { getPublicSettings } from '@/lib/site-settings';
+import { nombreDeSesion } from '@/lib/edicion/servidor';
+import { publicarRecursoCambiado } from '@/lib/realtime/bus';
+import { notificarCambioStock } from '@/lib/inventario/stock';
 import { LISTA_MAX_FILAS, LOTE_ACTUALIZAR, LOTE_CATALOGO, LOTE_CREAR, LOTE_REVISAR, limpiarCodigo } from '@/lib/proveedores/lista';
 import {
   actualizarDesdeLista, agotadosFueraDeLista, crearDesdeLista, leerFilasEntrada, leerOpciones, productosPorCodigo,
@@ -17,6 +20,9 @@ import { FallaIA } from '@/lib/ia/pedir';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 type Ctx = { params: Promise<{ id: string }> };
+
+// G-78: códigos en curso por proveedor para evitar doble gasto de tokens si Luis y Andrés corren IA a la vez
+const codigosIaEnVuelo = new Map<string, Map<string, string>>();
 
 // C-196: la lista del proveedor (su Excel), leída en el navegador y aplicada aquí por partes:
 // - revisar: qué códigos ya están en la tienda.
@@ -49,9 +55,10 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       const codigos = Array.isArray(body.codigos) ? body.codigos.map(limpiarCodigo).filter((c): c is string => c !== null) : [];
       if (codigos.length === 0 || codigos.length > LISTA_MAX_FILAS) return NextResponse.json({ error: 'Falta la lista de códigos' }, { status: 400 });
       const aplicar = body.aplicar === true;
-      const r = await agotadosFueraDeLista(proveedor.id, codigos, aplicar);
+      const quien = { id: session!.user!.id, nombre: nombreDeSesion(session) };
+      const r = await agotadosFueraDeLista(proveedor.id, codigos, aplicar, quien);
       if (aplicar && r.cantidad > 0) {
-        if (r.tocaTienda) revalidateStorefront();
+        notificarCambioStock(r.stockIds, { revalidar: r.tocaTienda, recursoPor: quien, campos: ['stock'] });
         await registrarAccionAdmin(session, 'PRODUCT_STOCK_CHANGED', { type: 'PRODUCT' }, {
           origen: 'Lista del proveedor', proveedor: proveedor.name, accion: 'Sin existencia: ya no están en su lista', productos: r.cantidad, nombres: r.nombres,
         }, request);
@@ -78,14 +85,33 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       const codigos = Array.isArray(body.codigos) ? body.codigos.map(limpiarCodigo).filter((c): c is string => c !== null) : [];
       if (codigos.length === 0 || codigos.length > maximo) return NextResponse.json({ error: `De 1 a ${maximo} códigos por envío` }, { status: 400 });
       if (body.accion === 'propuestas-ia') return NextResponse.json({ propuestas: await propuestasGuardadas(proveedor.id, codigos) });
-      // La pantalla pide de a tres partes a la vez: 30 por minuto alcanzan para recorrer miles de códigos
+      // La pantalla pide de a tres partes a la vez: 30 por minuto por proveedor evitan doble gasto entre sesiones
+      const limiteProveedor = checkRateLimit(proveedor.id, 'admin:proveedores:proponer-ia-proveedor', { maxRequests: 35, windowSeconds: 60 });
+      if (!limiteProveedor.success) return NextResponse.json({ error: `Demasiados pedidos seguidos para este proveedor. Espera ${limiteProveedor.resetIn} s.` }, { status: 429 });
       const limite = checkRateLimit(session!.user!.id, 'admin:proveedores:proponer-ia', { maxRequests: 30, windowSeconds: 60 });
       if (!limite.success) return NextResponse.json({ error: `Demasiados pedidos seguidos. Espera ${limite.resetIn} s.` }, { status: 429 });
+
+      const userId = session!.user!.id;
+      let mapa = codigosIaEnVuelo.get(proveedor.id);
+      if (!mapa) {
+        mapa = new Map();
+        codigosIaEnVuelo.set(proveedor.id, mapa);
+      }
+      const repetidos = codigos.some((c) => mapa!.has(c));
+      if (repetidos) {
+        return NextResponse.json({ error: 'Ya se está procesando un lote con estos códigos para este proveedor. Espera unos segundos.' }, { status: 409 });
+      }
+      for (const c of codigos) mapa.set(c, userId);
       try {
         return NextResponse.json(await proponerCatalogo(proveedor.id, codigos));
       } catch (error) {
         if (error instanceof FallaIA) return NextResponse.json({ error: error.message }, { status: error.motivo === 'sin-clave' ? 503 : 502 });
         throw error;
+      } finally {
+        for (const c of codigos) {
+          if (mapa.get(c) === userId) mapa.delete(c);
+        }
+        if (mapa.size === 0) codigosIaEnVuelo.delete(proveedor.id);
       }
     }
 
@@ -126,8 +152,16 @@ export async function POST(request: NextRequest, { params }: Ctx) {
       const leidas = leerFilasEntrada(body.filas, LOTE_ACTUALIZAR);
       if ('error' in leidas) return NextResponse.json({ error: leidas.error }, { status: 400 });
       const que = { costo: body.costo !== false, existencia: body.existencia !== false, precio: body.precio === true };
-      const r = await actualizarDesdeLista(proveedor.id, leidas.filas, opciones, que);
+      const quien = { id: session!.user!.id, nombre: nombreDeSesion(session) };
+      const r = await actualizarDesdeLista(proveedor.id, leidas.filas, opciones, que, quien);
       if (r.tocaTienda) revalidateStorefront();
+      if (r.stockIds.length > 0) notificarCambioStock(r.stockIds, { revalidar: false });
+      for (const pid of r.actualizadosIds.slice(0, 100)) {
+        publicarRecursoCambiado(`product:${pid}`, 'actualizado', quien, [
+          ...(r.stockIds.includes(pid) ? ['stock'] : []),
+          ...(r.precios.some((p) => p.id === pid) ? ['precio'] : []),
+        ]);
+      }
       if (r.actualizados > 0) {
         await registrarAccionAdmin(session, 'PRODUCT_STOCK_CHANGED', { type: 'PRODUCT' }, {
           origen: 'Lista del proveedor', proveedor: proveedor.name, productos: r.actualizados, costo: que.costo, existencia: que.existencia, precio: que.precio,

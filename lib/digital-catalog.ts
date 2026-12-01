@@ -73,7 +73,7 @@ export const DIGITAL_PLATFORMS: DigitalPlatform[] = [
   {
     value: 'STEAM', label: 'Steam', featured: true, unit: 'USD', presetValues: [5, 10, 20, 50, 100], delivery: 'INSTANT', region: 'USA',
     accountFieldLabel: 'Usuario de Steam', accountFieldHint: 'Tu nombre de cuenta de Steam',
-    instructions: '1. Abre Steam y ve a tu nombre de usuario > "Detalles de la cuenta".\n2. Elige "Añadir fondos al monedero" > "Canjear un código de Steam".\n3. Escribe el código y confirma.',
+    instructions: '1. Abre Steam y ve a tu nombre de usuario > "Detalles de la cuenta".\n2. Elige "Añadir fondos a tu cuenta" > "Canjear un código de Steam".\n3. Escribe el código y confirma.',
   },
   {
     value: 'NINTENDO', label: 'Nintendo', unit: 'USD', presetValues: [10, 20, 35, 50], delivery: 'INSTANT', region: 'USA',

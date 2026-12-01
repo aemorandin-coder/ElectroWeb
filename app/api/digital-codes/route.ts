@@ -5,6 +5,8 @@ import { esAdminVerificado } from '@/lib/auth-helpers';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 import { revalidateStorefront } from '@/lib/revalidate-storefront';
+import { aplicarDeltaStock } from '@/lib/inventario/stock';
+import { publicarStock } from '@/lib/realtime/bus';
 
 // GET - Get digital codes for a product (admin only)
 export async function GET(request: Request) {
@@ -108,25 +110,31 @@ export async function POST(request: Request) {
             }, { status: 400 });
         }
 
-        // Create the codes
-        const createdCodes = await prisma.digitalCode.createMany({
-            data: uniqueCodes.map((code: string) => ({
-                productId,
-                code: code.trim(),
-                status: 'AVAILABLE',
-                addedBy: session.user.id,
-                notes: notes || null
-            }))
-        });
-
-        // Update product stock
-        await prisma.product.update({
-            where: { id: productId },
-            data: {
-                stock: { increment: uniqueCodes.length }
+        // Create the codes and increment pool stock inside a single transaction
+        const createdCodes = await prisma.$transaction(async (tx) => {
+            const created = await tx.digitalCode.createMany({
+                data: uniqueCodes.map((code: string) => ({
+                    productId,
+                    code: code.trim(),
+                    status: 'AVAILABLE',
+                    addedBy: session.user.id,
+                    notes: notes || null
+                }))
+            });
+            if (created.count > 0) {
+                await aplicarDeltaStock(tx, {
+                    productId,
+                    delta: created.count,
+                    reason: 'DIGITAL_CODE_POOL',
+                    actorId: session.user.id,
+                    permitirDigital: true,
+                    incluirPapelera: true,
+                });
             }
+            return created;
         });
         revalidateStorefront();
+        void publicarStock([productId]);
 
         return NextResponse.json({
             success: true,
@@ -169,19 +177,21 @@ export async function DELETE(request: Request) {
             return NextResponse.json({ error: 'Solo se pueden eliminar códigos disponibles' }, { status: 400 });
         }
 
-        // Delete the code
-        await prisma.digitalCode.delete({
-            where: { id: codeId }
-        });
-
-        // Update product stock
-        await prisma.product.update({
-            where: { id: code.productId },
-            data: {
-                stock: { decrement: 1 }
-            }
+        // Delete the code and decrement pool stock atomically
+        await prisma.$transaction(async (tx) => {
+            await tx.digitalCode.delete({ where: { id: codeId } });
+            await aplicarDeltaStock(tx, {
+                productId: code.productId,
+                delta: -1,
+                reason: 'DIGITAL_CODE_POOL',
+                actorId: session.user.id,
+                permitirDigital: true,
+                confirmarBajoApartado: true,
+                incluirPapelera: true,
+            });
         });
         revalidateStorefront();
+        void publicarStock([code.productId]);
 
         return NextResponse.json({
             success: true,

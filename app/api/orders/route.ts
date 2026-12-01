@@ -37,10 +37,10 @@ import {
   ETIQUETA_ESTADO,
   pideConfirmarPago,
   stockYaDescontado,
-  devolverStock,
   liberarReservas,
   MOTIVO_CANCELACION_MINIMO,
 } from '@/lib/order-admin';
+import { devolverStock } from '@/lib/inventario/devolver-stock';
 import { recordPaidOrder, rejectOrderConversions } from '@/lib/influencer-commission';
 import { avisarBoletoPorCompra } from '@/lib/sorteo/correos';
 import { recordStudioOrder } from '@/lib/studio/tracking';
@@ -895,7 +895,8 @@ export async function POST(request: NextRequest) {
       //   que no apartaban nada)
       if (isPaymentConfirmed) {
         for (const [productId, quantity] of physicalQuantities) {
-          if (!(await descontarDisponible(tx, productId, quantity))) {
+          const orderId = orders.find((o) => o.deliveryMethod !== 'DIGITAL' && o.items.some((i) => i.productId === productId))?.id;
+          if (!(await descontarDisponible(tx, productId, quantity, undefined, { orderId }))) {
             throw new OrderInputError('Uno de los productos se agotó mientras procesábamos tu compra. Revisa tu carrito.');
           }
         }
@@ -1255,7 +1256,7 @@ export async function PATCH(request: NextRequest) {
             select: { stock: true, productType: true },
           });
           if (!producto || producto.productType === 'DIGITAL') continue;
-          if (!(await descontarDisponible(tx, item.productId, item.quantity, orden.id))) {
+          if (!(await descontarDisponible(tx, item.productId, item.quantity, orden.id, { orderId: orden.id }))) {
             throw new StockInsuficiente(item.productName || 'un producto', item.quantity, producto.stock);
           }
           cambiosStock.push({ productId: item.productId, quantity: item.quantity });
@@ -1266,7 +1267,7 @@ export async function PATCH(request: NextRequest) {
       let reintegro = 0;
       if (cancelando) {
         if (stockYaDescontado(orden.paymentStatus)) {
-          await devolverStock(tx, orden.items);
+          await devolverStock(tx, orden.items, orden.id);
         }
         await liberarReservas(tx, orden.userId, orden.items, orden.id);
 

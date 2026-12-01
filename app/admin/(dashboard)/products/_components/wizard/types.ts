@@ -54,8 +54,7 @@ export function leerNumero(value: string): number {
 }
 
 /**
- * SKU: letras, números, espacio, punto, barra, guion y guion bajo, de 2 a 60. Deja pasar los SKU que ya existen
- * (algunos con minúsculas o espacios, ligados a SADES) y frena comillas, emojis o símbolos.
+ * SKU: letras, números, espacio, punto, barra, guion y guion bajo, de 2 a 60. Frena comillas, emojis o símbolos.
  */
 export const SKU_VALIDO = /^[A-Za-z0-9][A-Za-z0-9 ._\/-]{1,59}$/;
 /** Topes de las medidas del envío: más que esto es un error de tipeo (kg y cm) */
@@ -91,7 +90,6 @@ export interface WizardData {
   tags: string[];
   images: string[];
   isFeatured: boolean;
-  isActive: boolean;
   seoTitle: string;
   seoDescription: string;
   // Physical
@@ -112,7 +110,6 @@ export interface WizardData {
   /** C-155: el peso o las medidas vienen de un estimado de la búsqueda en la web y nadie los ha tocado. No se guarda */
   medidasEstimadas: boolean;
   isConsolidable: boolean;
-  shippingCost: string;
   /** C-100: la tienda paga el envío del paquete que lo lleve */
   freeShipping: boolean;
   specifications: Record<string, string>;
@@ -139,6 +136,8 @@ export interface WizardData {
   redemptionInstructions: string;
 }
 
+export const PRODUCTO_BORRADOR_VERSION = 2;
+
 export interface StepProps {
   data: WizardData;
   onChange: (updates: Partial<WizardData>) => void;
@@ -156,7 +155,6 @@ export const DEFAULT_WIZARD_DATA: WizardData = {
   tags: [],
   images: [],
   isFeatured: false,
-  isActive: true,
   seoTitle: '',
   seoDescription: '',
   priceUSD: '',
@@ -173,7 +171,6 @@ export const DEFAULT_WIZARD_DATA: WizardData = {
   dimensionHeight: '',
   medidasEstimadas: false,
   isConsolidable: true,
-  shippingCost: '',
   freeShipping: false,
   specifications: {},
   condition: 'NEW',

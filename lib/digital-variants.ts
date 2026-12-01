@@ -13,9 +13,14 @@ export const digitalVariantInputSchema = z
     unit: z.enum(DIGITAL_UNIT_KEYS as [string, ...string[]]),
     label: z.string().trim().max(60).optional().default(''),
     costUSD: money.default(0),
-    priceUSD: money.refine((n) => n > 0, 'El precio de venta debe ser mayor a 0'),
+    priceUSD: money,
     provider: z.enum(DIGITAL_PROVIDERS.map((p) => p.value) as [string, ...string[]]).nullable().optional(),
     isActive: z.boolean().default(true),
+  })
+  .superRefine((v, ctx) => {
+    if (v.isActive && !(v.priceUSD > 0)) {
+      ctx.addIssue({ code: 'custom', path: ['priceUSD'], message: 'El precio de venta de cada monto activo debe ser mayor a 0' });
+    }
   })
   .transform((v) => ({ ...v, label: v.label || formatFaceValue(v.faceValue, v.unit as never) }));
 

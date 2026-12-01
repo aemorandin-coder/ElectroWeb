@@ -27,6 +27,32 @@ export default function DigitalStep2Variants({ data, onChange, errors }: StepPro
   const iva = settings?.taxEnabled && settings.taxDigital ? settings.taxPercent : 0;
   const ivaTexto = String(iva).replace('.', ',');
   const [sumarIva, setSumarIva] = useState(false);
+  const [marginBorrador, setMarginBorrador] = useState<{ base: number; valor: string } | null>(null);
+  const marginTexto =
+    marginBorrador && marginBorrador.base === data.marginPercent
+      ? marginBorrador.valor
+      : String(data.marginPercent).replace('.', ',');
+
+  const onMarginChange = (raw: string) => {
+    const clean = raw.replace(/[^\d.,]/g, '');
+    if (!clean) {
+      setMarginBorrador({ base: 0, valor: '' });
+      onChange({ marginPercent: 0 });
+      return;
+    }
+    const val = num(clean);
+    if (Number.isFinite(val) && val >= 0 && val <= 300) {
+      setMarginBorrador({ base: val, valor: clean });
+      onChange({ marginPercent: val });
+      return;
+    }
+    setMarginBorrador({ base: data.marginPercent, valor: clean });
+  };
+
+  const commonProvider: DigitalProvider | '' =
+    rows.length > 0 && rows.every((r) => r.provider && r.provider === rows[0].provider)
+      ? rows[0].provider
+      : '';
 
   const setRows = (next: VariantRow[]) => onChange({ digitalVariants: next });
   const update = (key: string, changes: Partial<VariantRow>) =>
@@ -73,10 +99,17 @@ export default function DigitalStep2Variants({ data, onChange, errors }: StepPro
           <label htmlFor="margin" className="mb-1.5 block text-sm font-semibold text-ink">Calcular precios con un margen</label>
           <div className="flex flex-wrap gap-2">
             <div className="relative w-28 shrink-0">
-              <input id="margin" type="number" min={0} max={300} step={0.5} value={data.marginPercent} onChange={(e) => onChange({ marginPercent: Number(e.target.value) || 0 })} className={`${wizardInput()} pr-8`} />
+              <input
+                id="margin"
+                type="text"
+                inputMode="decimal"
+                value={marginTexto}
+                onChange={(e) => onMarginChange(e.target.value)}
+                className={`${wizardInput()} pr-8 tabular-nums`}
+              />
               <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">%</span>
             </div>
-            <button type="button" onClick={applyMargin} className={wizardSecondaryButton}>Aplicar a los que tienen costo</button>
+            <button type="button" onClick={applyMargin} className={`${wizardSecondaryButton} min-h-11`}>Aplicar a los que tienen costo</button>
           </div>
           {iva > 0 && (
             <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
@@ -91,7 +124,7 @@ export default function DigitalStep2Variants({ data, onChange, errors }: StepPro
         </div>
         <div>
           <label htmlFor="provider-all" className="mb-1.5 block text-sm font-semibold text-ink">Proveedor de todos</label>
-          <select id="provider-all" onChange={(e) => setProviderForAll(e.target.value as DigitalProvider | '')} defaultValue="" className={`${wizardInput()} sm:w-48`}>
+          <select id="provider-all" value={commonProvider} onChange={(e) => setProviderForAll(e.target.value as DigitalProvider | '')} className={`${wizardInput()} sm:w-48`}>
             <option value="">Elegir…</option>
             {DIGITAL_PROVIDERS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
           </select>
@@ -125,16 +158,16 @@ export default function DigitalStep2Variants({ data, onChange, errors }: StepPro
                     </span>
                   )}
                   <div className="flex items-center">
-                    <button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label={`Subir ${row.label || 'monto'}`} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink disabled:opacity-30"><IconoFlechaArriba className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => move(index, 1)} disabled={index === rows.length - 1} aria-label={`Bajar ${row.label || 'monto'}`} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink disabled:opacity-30"><IconoFlechaAbajo className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => setRows(rows.filter((r) => r.key !== row.key))} aria-label={`Quitar ${row.label || 'monto'}`} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-deal-bg hover:text-deal"><IconoEliminar className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => move(index, -1)} disabled={index === 0} aria-label={`Subir ${row.label || 'monto'}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink disabled:opacity-30"><IconoFlechaArriba className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => move(index, 1)} disabled={index === rows.length - 1} aria-label={`Bajar ${row.label || 'monto'}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink disabled:opacity-30"><IconoFlechaAbajo className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => setRows(rows.filter((r) => r.key !== row.key))} aria-label={`Quitar ${row.label || 'monto'}`} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-deal-bg hover:text-deal"><IconoEliminar className="h-4 w-4" /></button>
                   </div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <div>
                     <label htmlFor={id('face')} className={variantLabel}>Monto</label>
-                    <input id={id('face')} type="number" min={0} step="any" inputMode="decimal" value={row.faceValue} onChange={(e) => update(row.key, { faceValue: e.target.value })} className={wizardInput()} />
+                    <input id={id('face')} type="text" inputMode="decimal" value={row.faceValue} onChange={(e) => update(row.key, { faceValue: e.target.value.replace(/[^\d.,]/g, '') })} className={`${wizardInput()} tabular-nums`} />
                   </div>
                   <div>
                     <label htmlFor={id('unit')} className={variantLabel}>Unidad</label>
@@ -148,11 +181,11 @@ export default function DigitalStep2Variants({ data, onChange, errors }: StepPro
                   </div>
                   <div>
                     <label htmlFor={id('cost')} className={variantLabel}>Costo (USD)</label>
-                    <input id={id('cost')} type="number" min={0} step="0.01" inputMode="decimal" value={row.costUSD} onChange={(e) => update(row.key, { costUSD: e.target.value })} placeholder="0,00" className={wizardInput()} />
+                    <input id={id('cost')} type="text" inputMode="decimal" value={row.costUSD} onChange={(e) => update(row.key, { costUSD: e.target.value.replace(/[^\d.,]/g, '') })} placeholder="0,00" className={`${wizardInput()} tabular-nums`} />
                   </div>
                   <div>
                     <label htmlFor={id('price')} className={variantLabel}>Precio de venta (USD)</label>
-                    <input id={id('price')} type="number" min={0} step="0.01" inputMode="decimal" value={row.priceUSD} onChange={(e) => update(row.key, { priceUSD: e.target.value })} placeholder="0,00" className={wizardInput(row.isActive && !(num(row.priceUSD) > 0) && Boolean(errors.digitalVariants))} />
+                    <input id={id('price')} type="text" inputMode="decimal" value={row.priceUSD} onChange={(e) => update(row.key, { priceUSD: e.target.value.replace(/[^\d.,]/g, '') })} placeholder="0,00" className={`${wizardInput(row.isActive && !(num(row.priceUSD) > 0) && Boolean(errors.digitalVariants))} tabular-nums`} />
                   </div>
                   <div className="col-span-2 sm:col-span-1">
                     <label htmlFor={id('provider')} className={variantLabel}>Proveedor</label>
@@ -169,7 +202,7 @@ export default function DigitalStep2Variants({ data, onChange, errors }: StepPro
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={() => setRows([...rows, newVariantRow(defaultUnit)])} className={wizardSecondaryButton}>
+        <button type="button" onClick={() => setRows([...rows, newVariantRow(defaultUnit)])} className={`${wizardSecondaryButton} min-h-11`}>
           <IconoMas className="h-4 w-4" aria-hidden="true" /> Agregar monto
         </button>
         {errors.digitalVariants && <p className={wizardError} role="alert">{errors.digitalVariants}</p>}

@@ -211,7 +211,9 @@ export function reviewImportItem(raw: unknown): ImportReview {
   } else if (rawSpecs !== undefined && rawSpecs !== null) {
     errors.push('"especificaciones" va como objeto: {"Conectividad": "Bluetooth 5.3"}');
   }
-  if (Object.keys(specifications).length < IMPORT_MIN_SPECS) errors.push(`Faltan especificaciones: al menos ${IMPORT_MIN_SPECS}`);
+  if (Object.keys(specifications).length < IMPORT_MIN_SPECS) {
+    warnings.push(`Pocas especificaciones (se recomiendan al menos ${IMPORT_MIN_SPECS}; puedes agregarlas luego)`);
+  }
 
   const tags = Array.isArray(item.etiquetas)
     ? item.etiquetas.map(asText).filter((t): t is string => !!t).map((t) => t.slice(0, 40)).slice(0, 20)
@@ -238,7 +240,7 @@ export function reviewImportItem(raw: unknown): ImportReview {
   const seoTitle = asText(item.seoTitulo)?.slice(0, 70) ?? null;
   const seoDescription = asText(item.seoDescripcion)?.slice(0, 170) ?? null;
   const notes = asText(item.notas);
-  if (notes) warnings.push(`Nota de Claude: ${notes}`);
+  if (notes) warnings.push(`Nota de la IA: ${notes}`);
 
   return {
     draft: {
@@ -256,7 +258,7 @@ export function parseImportFile(text: string): { items: unknown[]; error: string
   try {
     data = JSON.parse(text.replace(/^﻿/, ''));
   } catch {
-    return { items: [], error: 'El archivo no es un JSON válido. Pídele a Claude que lo devuelva completo, sin texto antes ni después.' };
+    return { items: [], error: 'El archivo no es un JSON válido. Pídele a la IA que lo devuelva completo en un solo bloque, sin texto antes ni después.' };
   }
   const items = Array.isArray(data)
     ? data

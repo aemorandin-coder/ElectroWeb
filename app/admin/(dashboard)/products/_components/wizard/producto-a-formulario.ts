@@ -28,8 +28,9 @@ export interface ProductoApi {
   id: string;
   /** Versión del producto (ISO). El editor la devuelve al guardar para que el servidor sepa con cuál se abrió */
   updatedAt: string;
+  slug?: string | null;
+  reservedStock?: number;
   status: EstadoProducto;
-  isActive?: boolean;
   deletedAt?: string | null;
   deletedByName?: string | null;
   statusAntesDePapelera?: EstadoProducto | null;
@@ -43,7 +44,7 @@ export interface ProductoApi {
   seoTitle?: Texto; seoDescription?: Texto;
   priceUSD?: Numero; compareAtPriceUSD?: Numero; costPerItem?: Numero; stock?: Numero; barcode?: Texto;
   supplierId?: Texto; supplierSku?: Texto; supplierName?: Texto;
-  weightKg?: Numero; isConsolidable?: boolean | null; shippingCost?: Numero; freeShipping?: boolean | null;
+  weightKg?: Numero; isConsolidable?: boolean | null; freeShipping?: boolean | null;
   condition?: Condition | null; conditionGrade?: Grade | null; packaging?: Packaging | null;
   includedItems?: Texto; missingItems?: Texto; usageHours?: Numero; batteryHealth?: Numero;
   cosmeticNotes?: Texto; testNotes?: Texto; warrantyDays?: Numero; serialNumber?: Texto;
@@ -120,7 +121,6 @@ export function productoAFormulario(product: ProductoApi): WizardData {
     tags: parsedTags,
     images: parsedImages,
     isFeatured: product.isFeatured ?? false,
-    isActive: product.status === 'PUBLISHED' || product.isActive === true,
     seoTitle: product.seoTitle || '',
     seoDescription: product.seoDescription || '',
     priceUSD: texto(product.priceUSD),
@@ -137,7 +137,6 @@ export function productoAFormulario(product: ProductoApi): WizardData {
     dimensionHeight: dimHeight,
     medidasEstimadas: false,
     isConsolidable: product.isConsolidable !== false,
-    shippingCost: texto(product.shippingCost),
     freeShipping: product.freeShipping === true,
     specifications: parsedSpecs,
     condition: product.condition || 'NEW',

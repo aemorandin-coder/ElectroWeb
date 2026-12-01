@@ -108,8 +108,6 @@ correr(async () => {
     t('C-147 detalle de la orden: facturación con el número', abierto && await nav.js(`() => document.getElementById('orden-factura-numero').value === '000456' && /Copiar datos para facturar/.test(document.getElementById('orden-facturacion').closest('section').innerText)`));
 
     await nav.ir(`/admin/products/${teclado.id}`);
-    await nav.hasta(`() => document.querySelectorAll('ol[aria-label="Pasos"] button').length > 1`);
-    await nav.js(`() => document.querySelectorAll('ol[aria-label="Pasos"] button')[1].click()`);
     await nav.hasta(`() => Boolean(document.getElementById('p-costo'))`);
     await nav.escribir('p-costo', '10');
     t('C-146b asistente: precio sugerido 15,08', await nav.hasta(`() => /Precio sugerido: \\$15,08/.test(document.querySelector('[aria-labelledby=sec-precios]').innerText)`, 12));

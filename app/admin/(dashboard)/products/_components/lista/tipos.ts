@@ -1,4 +1,4 @@
-// Lista de productos del admin (C-51)
+// Tipos y utilidades puras para Admin → Productos (G-78 / C-51)
 
 export type EstadoProducto = 'PUBLISHED' | 'DRAFT' | 'ARCHIVED';
 
@@ -10,6 +10,7 @@ export interface ProductoLista {
   priceUSD: number;
   compareAtPriceUSD: number | null;
   stock: number;
+  reservedStock: number;
   status: EstadoProducto;
   productType: 'PHYSICAL' | 'DIGITAL';
   isFeatured: boolean;
@@ -17,18 +18,20 @@ export interface ProductoLista {
   mainImage: string | null;
   description: string;
   category: { id: string; name: string } | null;
-  /** Montos digitales: el precio del producto es el "desde" y se edita en el producto (C-60) */
   hasVariants: boolean;
-  /** C-187: para "Por revisar" (las mismas reglas que el Dashboard) y para buscar por código de barras */
   brandId: string | null;
+  brandName: string | null;
   weightKg: number | null;
   dimensions: string | null;
   barcode: string | null;
-  /** C-196: costo, proveedor y su código. null para quien no administra productos (Marketing) */
+  condition?: string;
+  conditionGrade?: string | null;
+  packaging?: string | null;
+  includedItems?: string | null;
+  updatedAt: string;
   costPerItem: number | null;
   supplier: { id: string; name: string } | null;
   supplierSku: string | null;
-  /** Cuándo la lista del proveedor le cambió el costo o la existencia (ISO) */
   supplierSyncedAt: string | null;
 }
 
@@ -37,13 +40,41 @@ export interface Categoria {
   name: string;
 }
 
-export type FiltroEstado = 'todos' | 'publicados' | 'borradores' | 'archivados' | 'sin-stock' | FiltroRevisar;
-/** C-187: lo publicado a lo que le falta algo que Google, Meta o el envío piden (los avisos del Dashboard) */
 export type FiltroRevisar = 'sin-foto' | 'sin-marca' | 'sin-medidas';
+export type FiltroEstado =
+  | 'todos'
+  | 'publicados'
+  | 'borradores'
+  | 'sin-stock'
+  | 'stock-bajo'
+  | 'sin-ganancia'
+  | 'destacados'
+  | 'archivados'
+  | FiltroRevisar;
 
 export type CampoMasivo = 'status' | 'pricePercent' | 'price' | 'stock' | 'category';
 
-/** C-196: el orden de la lista (lo resuelve el servidor, lib/admin/productos-lista.ts) */
+export type PresetLote = 'precios' | 'medidas' | 'marca';
+
+export interface BorradorFilaLote {
+  priceUSD?: string;
+  costPerItem?: string;
+  stockExacto?: string;
+  weightKg?: string;
+  length?: string;
+  width?: string;
+  height?: string;
+  brandName?: string;
+  categoryId?: string;
+}
+
+export interface ConflictoFilaLote {
+  motivo: string;
+  stockActual?: number;
+  apartado?: number;
+  updatedAt?: string;
+}
+
 export type OrdenLista = 'recientes' | 'nombre' | 'precio-asc' | 'precio-desc' | 'stock' | 'actualizados';
 export const ORDENES: Array<{ value: OrdenLista; label: string }> = [
   { value: 'recientes', label: 'Más nuevos primero' },
@@ -60,10 +91,6 @@ export const ETIQUETA_ESTADO: Record<EstadoProducto, string> = {
   ARCHIVED: 'Archivado',
 };
 
-/**
- * C-187: lo que avisa el Dashboard, a un toque. C-196: las reglas las aplica el servidor (WHERE_FILTRO de
- * lib/admin/productos-lista.ts, las mismas del Dashboard); aquí quedan el nombre y la ayuda de cada filtro.
- */
 export const REVISAR: Record<FiltroRevisar, { label: string; ayuda: string }> = {
   'sin-foto': { label: 'Sin foto', ayuda: 'Publicados sin ninguna foto' },
   'sin-marca': { label: 'Sin marca', ayuda: 'Físicos publicados sin marca: Google y el catálogo de Meta la piden' },

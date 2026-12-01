@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { IconoCerrar, IconoCheck, IconoClave, IconoControl, IconoEstrella, IconoGiftCard, IconoPaquete } from '@/components/iconos';
+import { IconoCerrar, IconoCheck, IconoClave, IconoControl, IconoEstrella, IconoGiftCard, IconoMas, IconoPaquete } from '@/components/iconos';
 import { BsNintendoSwitch } from 'react-icons/bs';
 import { FaAmazon, FaXbox } from 'react-icons/fa6';
 import { SiApple, SiGoogleplay, SiNetflix, SiPlaystation, SiRoblox, SiSpotify, SiSteam } from 'react-icons/si';
@@ -30,25 +30,33 @@ export default function DigitalStep1Platform({ data, onChange, errors, categorie
   const choosePlatform = (value: string) => {
     const preset = getPlatform(value);
     if (!preset) return;
+    const prevPreset = getPlatform(data.digitalPlatform);
     // Los montos solo se reemplazan si todavía no hay precios cargados
     const untouched = data.digitalVariants.every((v) => !v.id && !v.priceUSD && !v.costUSD);
+    const labelEsPlantilla = !data.accountFieldLabel || data.accountFieldLabel === prevPreset?.accountFieldLabel;
+    const hintEsPlantilla = !data.accountFieldHint || data.accountFieldHint === prevPreset?.accountFieldHint;
+    const instrEsPlantilla = !data.redemptionInstructions || data.redemptionInstructions === prevPreset?.instructions;
     onChange({
       digitalPlatform: value,
       digitalRegion: preset.region,
       deliveryMethod: preset.delivery,
       ...(untouched ? { digitalVariants: rowsFromPlatform(value) } : {}),
-      accountFieldLabel: data.accountFieldLabel || preset.accountFieldLabel,
-      accountFieldHint: data.accountFieldHint || preset.accountFieldHint,
-      redemptionInstructions: data.redemptionInstructions || preset.instructions,
+      accountFieldLabel: labelEsPlantilla ? preset.accountFieldLabel : data.accountFieldLabel,
+      accountFieldHint: hintEsPlantilla ? preset.accountFieldHint : data.accountFieldHint,
+      redemptionInstructions: instrEsPlantilla ? preset.instructions : data.redemptionInstructions,
     });
   };
 
-  const addTag = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
+  const commitTag = () => {
     const value = tagInput.trim();
     if (value && !data.tags.includes(value)) onChange({ tags: [...data.tags, value] });
     setTagInput('');
+  };
+
+  const addTag = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    commitTag();
   };
 
   const selected = getPlatform(data.digitalPlatform);
@@ -149,7 +157,25 @@ export default function DigitalStep1Platform({ data, onChange, errors, categorie
         </div>
         <div>
           <label htmlFor="digital-tags" className={wizardLabel}>Etiquetas</label>
-          <input id="digital-tags" value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={addTag} placeholder="Escribe y presiona Enter" className={wizardInput()} />
+          <div className="flex gap-2">
+            <input
+              id="digital-tags"
+              value={tagInput}
+              onChange={(e) => setTagInput(e.target.value)}
+              onKeyDown={addTag}
+              placeholder="Escribe y presiona Enter o +"
+              className={wizardInput()}
+            />
+            <button
+              type="button"
+              onClick={commitTag}
+              disabled={!tagInput.trim()}
+              aria-label="Agregar etiqueta"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-ink transition-colors hover:border-brand-500 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <IconoMas className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
           {data.tags.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-2">
               {data.tags.map((tag) => (

@@ -1,15 +1,11 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { useBodyScrollLock } from '@/lib/hooks/useBodyScrollLock';
-import { useCajonAccesible } from '@/lib/hooks/useCajonAccesible';
-import { adminModalOverlay, adminModalPanel, adminPrimaryButton, adminSecondaryButton } from '@/lib/admin-ui';
-
-// C-169: dos personas cambiaron el mismo campo. Se elige uno por campo; lo que solo tocó una de las dos ya se combinó solo.
+import ModalDialog from '@/components/ui/ModalDialog';
+import { adminModalBody, adminModalFooter, adminModalHeader, adminModalTitle, adminNotice, adminPrimaryButton, adminSecondaryButton } from '@/lib/admin-ui';
 
 export type Eleccion = 'mio' | 'suyo';
 
-/** Un campo en el que los dos cambiaron algo distinto (lib/edicion/combinar.ts) */
 export interface ConflictoCampo {
   campo: string;
   base: unknown;
@@ -17,7 +13,6 @@ export interface ConflictoCampo {
   suyo: unknown;
 }
 
-/** Un valor como lo lee una persona: "(vacío)", "Sí", "3 elementos"… */
 export function valorEnTexto(valor: unknown): string {
   if (valor === null || valor === undefined || valor === '') return '(vacío)';
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
@@ -28,41 +23,56 @@ export function valorEnTexto(valor: unknown): string {
 }
 
 interface Props {
-  /** Quién más cambió el recurso */
   quien: string;
   conflictos: ConflictoCampo[];
   etiquetas: Record<string, string>;
-  /** Cómo mostrar un valor de un campo (por ejemplo, el nombre de una categoría en vez de su id) */
   formatear?: (campo: string, valor: unknown) => string;
   guardando?: boolean;
   onGuardar: (elecciones: Record<string, Eleccion>) => void;
   onCancelar: () => void;
 }
 
+/**
+ * G-78: no preselecciona 'mio' automáticamente: exige elegir explícitamente cada campo en conflicto antes de guardar.
+ */
 export default function DialogoConflicto({ quien, conflictos, etiquetas, formatear, guardando, onGuardar, onCancelar }: Props) {
   const id = useId();
-  const [elecciones, setElecciones] = useState<Record<string, Eleccion>>(() => Object.fromEntries(conflictos.map((c) => [c.campo, 'mio' as Eleccion])));
-  useBodyScrollLock(true);
-  useCajonAccesible(true, `conflicto-${id}`, onCancelar);
+  const [elecciones, setElecciones] = useState<Partial<Record<string, Eleccion>>>({});
   const mostrar = (campo: string, valor: unknown) => (formatear ? formatear(campo, valor) : valorEnTexto(valor));
+  const pendientes = conflictos.filter((c) => !elecciones[c.campo]).length;
+  const listo = pendientes === 0;
 
   return (
-    <div className={adminModalOverlay}>
-      <div className="fixed inset-0" onClick={onCancelar} aria-hidden="true" />
-      <div id={`conflicto-${id}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-titulo`} className={`${adminModalPanel} relative z-10 my-auto max-w-lg p-5 sm:p-6`}>
-        <h2 id={`${id}-titulo`} className="text-lg font-bold text-ink">{quien} y tú cambiaron lo mismo</h2>
-        <p className="mt-1 text-sm text-muted">
-          Lo demás que cambió cada uno ya se combinó. {conflictos.length === 1 ? 'En este campo' : 'En estos campos'} los dos escribieron algo distinto: elige cuál queda.
-        </p>
+    <ModalDialog open onClose={onCancelar} ariaLabelledBy={`${id}-titulo`} size="lg">
+      <div className={adminModalHeader}>
+        <div className="min-w-0">
+          <h2 id={`${id}-titulo`} className={adminModalTitle}>{quien} y tú cambiaron lo mismo</h2>
+          <p className="mt-1 text-xs text-muted">
+            Lo demás que cambió cada uno ya se combinó. Elige qué valor queda en {conflictos.length === 1 ? 'este campo' : 'cada campo'}.
+          </p>
+        </div>
+      </div>
 
-        <ul className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+      <div className={`${adminModalBody} space-y-4`}>
+        {pendientes > 0 && (
+          <p className={`${adminNotice('warning')} text-xs font-semibold`}>
+            Elige una opción en {pendientes === 1 ? 'el campo restante' : `los ${pendientes} campos restantes`} para continuar.
+          </p>
+        )}
+
+        <ul className="space-y-4">
           {conflictos.map((c) => (
             <li key={c.campo}>
               <fieldset>
                 <legend className="text-sm font-semibold text-ink">{etiquetas[c.campo] ?? c.campo}</legend>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   {([['mio', 'Tu cambio', c.mio], ['suyo', `Lo de ${quien}`, c.suyo]] as const).map(([valor, titulo, contenido]) => (
-                    <label key={valor} className={`flex min-h-12 cursor-pointer items-start gap-2 rounded-xl border-2 p-3 text-sm ${elecciones[c.campo] === valor ? 'border-brand-500 bg-brand-50' : 'border-line bg-white hover:border-brand-200'}`}>
+                    <label
+                      key={valor}
+                      className={`flex min-h-12 cursor-pointer items-start gap-2 rounded-xl border-2 p-3 text-sm transition-colors ${
+                        elecciones[c.campo] === valor ? 'border-brand-500 bg-brand-50' : 'border-line bg-white hover:border-brand-200'
+                      }`}
+                    >
                       <input
                         type="radio"
                         name={`${id}-${c.campo}`}
@@ -81,12 +91,19 @@ export default function DialogoConflicto({ quien, conflictos, etiquetas, formate
             </li>
           ))}
         </ul>
-
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" onClick={onCancelar} disabled={guardando} className={adminSecondaryButton}>Cancelar y revisar</button>
-          <button type="button" onClick={() => onGuardar(elecciones)} disabled={guardando} className={adminPrimaryButton}>{guardando ? 'Guardando…' : 'Guardar combinado'}</button>
-        </div>
       </div>
-    </div>
+
+      <div className={adminModalFooter}>
+        <button type="button" onClick={onCancelar} disabled={guardando} className={adminSecondaryButton}>Cancelar y revisar</button>
+        <button
+          type="button"
+          onClick={() => onGuardar(elecciones as Record<string, Eleccion>)}
+          disabled={guardando || !listo}
+          className={adminPrimaryButton}
+        >
+          {guardando ? 'Guardando…' : 'Guardar combinado'}
+        </button>
+      </div>
+    </ModalDialog>
   );
 }

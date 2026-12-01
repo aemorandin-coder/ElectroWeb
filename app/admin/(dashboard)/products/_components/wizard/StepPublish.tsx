@@ -1,9 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import { IconoCheck, IconoDigital, IconoEnvio, IconoError, IconoMonitor } from '@/components/iconos';
+import { IconoCheck, IconoDigital, IconoEnvio, IconoError, IconoFlechaDerecha, IconoMonitor } from '@/components/iconos';
 import { formatUSD } from '@/lib/currency';
 import { DELIVERY_MODES, getPlatform } from '@/lib/digital-catalog';
+import { isSecondHand, needsGrade } from '@/lib/product-condition';
+import { parseDimensionesCaja, validarParaPublicar, type SeccionProducto } from '@/lib/productos/reglas-publicacion';
 import { leerNumero, type WizardData } from './types';
 import { wizardPrimaryButton, wizardSecondaryButton, wizardSectionHelp, wizardSectionTitle } from './ui';
 
@@ -16,12 +18,13 @@ interface Props {
   estadoActual?: 'PUBLISHED' | 'DRAFT' | 'ARCHIVED';
   onPublish: () => void;
   onDraft: () => void;
+  onIrSeccion?: (seccion: SeccionProducto) => void;
 }
 
 const num = (value: string) => Number.parseFloat((value || '').replace(',', '.'));
 
 /** Último paso: vista previa como tarjeta de la tienda, lista de verificación y publicar o guardar borrador. */
-export default function StepPublish({ data, errors, isLoading, isEditing, estadoActual, onPublish, onDraft }: Props) {
+export default function StepPublish({ data, errors, isLoading, isEditing, estadoActual, onPublish, onDraft, onIrSeccion }: Props) {
   const mainImage = data.images[0] ?? null;
   const isPhysical = data.productType === 'PHYSICAL';
   const activeVariants = data.digitalVariants.filter((v) => v.isActive && num(v.priceUSD) > 0);
@@ -30,27 +33,64 @@ export default function StepPublish({ data, errors, isLoading, isEditing, estado
   const hasDeal = isPhysical && comparePrice > displayPrice && displayPrice > 0;
   const platform = getPlatform(data.digitalPlatform);
 
-  // C-134: "recomendado" no frena la publicación; lo demás sí. C-136: las especificaciones ya no se cuentan (hay productos con una)
-  const checks: Array<{ ok: boolean; label: string; recomendado?: boolean }> = isPhysical
+  const pesoVal = leerNumero(data.weightKg);
+  const dimsObj = [data.dimensionLength, data.dimensionWidth, data.dimensionHeight].every((m) => leerNumero(m) > 0)
+    ? { length: leerNumero(data.dimensionLength), width: leerNumero(data.dimensionWidth), height: leerNumero(data.dimensionHeight) }
+    : null;
+
+  const validacion = validarParaPublicar({
+    name: data.name,
+    sku: data.sku,
+    categoryId: data.categoryId,
+    productType: data.productType ?? 'PHYSICAL',
+    priceUSD: displayPrice,
+    images: data.images,
+    weightKg: Number.isFinite(pesoVal) ? pesoVal : null,
+    dimensions: parseDimensionesCaja(dimsObj),
+    condition: data.condition,
+    conditionGrade: data.conditionGrade || null,
+    packaging: data.packaging || null,
+    includedItems: data.includedItems || null,
+    digitalPlatform: data.digitalPlatform || null,
+    deliveryMethod: data.deliveryMethod,
+    accountFieldLabel: data.accountFieldLabel || null,
+    activeVariantsWithPriceCount: activeVariants.length,
+  });
+
+  const cond = data.condition || 'NEW';
+  const secondHand = isPhysical && isSecondHand(cond);
+  const checks: Array<{ ok: boolean; label: string; seccion: SeccionProducto }> = isPhysical
     ? [
-        { ok: Boolean(data.name.trim()), label: 'Nombre del producto' },
-        { ok: Boolean(data.sku.trim()), label: 'SKU' },
-        { ok: Boolean(data.categoryId), label: 'Categoría' },
-        { ok: data.images.length > 0, label: 'Al menos una imagen' },
-        { ok: displayPrice > 0, label: 'Precio de venta' },
-        { ok: leerNumero(data.weightKg) > 0, label: 'Peso (para calcular el envío)' },
-        { ok: [data.dimensionLength, data.dimensionWidth, data.dimensionHeight].every((m) => leerNumero(m) > 0), label: 'Medidas de la caja' },
+        { ok: Boolean(data.name.trim()), label: 'Nombre del producto', seccion: 'general' },
+        { ok: Boolean(data.sku.trim()), label: 'SKU', seccion: 'general' },
+        { ok: Boolean(data.categoryId), label: 'Categoría', seccion: 'general' },
+        { ok: displayPrice > 0, label: 'Precio de venta', seccion: 'general' },
+        {
+          ok: secondHand ? data.images.length >= 3 : data.images.length > 0,
+          label: secondHand ? `Mínimo 3 fotos reales (tiene ${data.images.length})` : 'Al menos una imagen',
+          seccion: 'fotos',
+        },
+        ...(secondHand && needsGrade(cond) ? [{ ok: Boolean(data.conditionGrade), label: 'Estado estético (grado)', seccion: 'condicion' as const }] : []),
+        ...(secondHand ? [
+          { ok: Boolean(data.packaging), label: 'Tipo de empaque', seccion: 'condicion' as const },
+          { ok: Boolean(data.includedItems.trim()), label: 'Qué incluye', seccion: 'condicion' as const },
+        ] : []),
+        { ok: Number.isFinite(pesoVal) && pesoVal > 0, label: 'Peso (para calcular el envío)', seccion: 'envio' },
+        { ok: Boolean(dimsObj), label: 'Medidas de la caja', seccion: 'envio' },
       ]
     : [
-        { ok: Boolean(data.name.trim()), label: 'Nombre del producto' },
-        { ok: Boolean(data.sku.trim()), label: 'SKU' },
-        { ok: Boolean(data.digitalPlatform), label: 'Plataforma' },
-        { ok: Boolean(data.categoryId), label: 'Categoría' },
-        { ok: data.images.length > 0, label: 'Al menos una imagen' },
-        { ok: activeVariants.length > 0, label: 'Al menos un monto activo con precio' },
-        { ok: data.deliveryMethod !== 'MANUAL' || Boolean(data.accountFieldLabel.trim()), label: 'Dato de cuenta para la recarga directa' },
+        { ok: Boolean(data.name.trim()), label: 'Nombre del producto', seccion: 'general' },
+        { ok: Boolean(data.sku.trim()), label: 'SKU', seccion: 'general' },
+        { ok: Boolean(data.digitalPlatform), label: 'Plataforma', seccion: 'general' },
+        { ok: Boolean(data.categoryId), label: 'Categoría', seccion: 'general' },
+        { ok: data.images.length > 0, label: 'Al menos una imagen', seccion: 'fotos' },
+        { ok: activeVariants.length > 0, label: 'Al menos un monto activo con precio', seccion: 'montos' },
+        ...(data.deliveryMethod === 'MANUAL'
+          ? [{ ok: Boolean(data.accountFieldLabel.trim()), label: 'Dato de cuenta para la recarga directa', seccion: 'entrega' as const }]
+          : []),
       ];
-  const missing = checks.filter((c) => !c.ok && !c.recomendado).length;
+
+  const missing = validacion.faltantes.length;
   const publicado = estadoActual === 'PUBLISHED';
 
   return (
@@ -66,7 +106,14 @@ export default function StepPublish({ data, errors, isLoading, isEditing, estado
           <article className="max-w-xs overflow-hidden rounded-xl border border-line bg-white">
             <div className="relative aspect-square bg-white">
               {mainImage ? (
-                <Image src={mainImage} alt={data.name || 'Producto'} fill sizes="320px" className="object-contain" />
+                <Image
+                  src={mainImage}
+                  alt={data.name || 'Producto'}
+                  fill
+                  sizes="320px"
+                  unoptimized={!mainImage.startsWith('/')}
+                  className="object-contain"
+                />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center text-muted">
                   {isPhysical ? <IconoEnvio className="mb-2 h-10 w-10" aria-hidden="true" /> : <IconoMonitor className="mb-2 h-10 w-10" aria-hidden="true" />}
@@ -108,17 +155,28 @@ export default function StepPublish({ data, errors, isLoading, isEditing, estado
 
         <div className="space-y-4">
           <div className={`rounded-2xl border-2 p-4 ${missing === 0 ? 'border-success-strong/30 bg-success-strong/5' : 'border-brand-200 bg-brand-50'}`}>
-            <p className={`mb-3 flex items-center gap-2 text-sm font-bold ${missing === 0 ? 'text-success-strong' : 'text-brand-900'}`}>
+            <p className={`mb-3 flex items-center gap-2 text-sm font-bold ${missing === 0 ? 'text-success-strong' : 'text-ink'}`}>
               {missing === 0 ? <IconoCheck className="h-5 w-5" aria-hidden="true" /> : <IconoError className="h-7 w-7 shrink-0 rounded-lg bg-brand-500 p-1.5 text-white" aria-hidden="true" />}
               {missing === 0 ? 'Listo para publicar' : `Falta${missing === 1 ? '' : 'n'} ${missing} dato${missing === 1 ? '' : 's'}`}
             </p>
             <ul className="space-y-2">
               {checks.map((c) => (
-                <li key={c.label} className={`flex items-center gap-2 text-sm ${c.ok ? 'text-ink' : c.recomendado ? 'text-muted' : 'text-brand-900'}`}>
-                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${c.ok ? 'bg-success-strong text-white' : c.recomendado ? 'bg-line' : 'bg-brand-500 text-white'}`}>
-                    {c.ok ? <IconoCheck className="h-3 w-3" aria-hidden="true" /> : <IconoError className="h-3 w-3" aria-hidden="true" />}
+                <li key={c.label} className={`flex items-center justify-between gap-2 text-sm ${c.ok ? 'text-ink' : 'text-ink'}`}>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${c.ok ? 'bg-success-strong text-white' : 'bg-brand-500 text-white'}`}>
+                      {c.ok ? <IconoCheck className="h-3 w-3" aria-hidden="true" /> : <IconoError className="h-3 w-3" aria-hidden="true" />}
+                    </span>
+                    <span className="min-w-0">{c.label}</span>
                   </span>
-                  {c.label}{!c.ok && c.recomendado && ' (recomendado)'}
+                  {!c.ok && onIrSeccion && (
+                    <button
+                      type="button"
+                      onClick={() => onIrSeccion(c.seccion)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                    >
+                      Completar <IconoFlechaDerecha className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

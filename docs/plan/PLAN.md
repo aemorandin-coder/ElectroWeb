@@ -909,6 +909,7 @@ Quedan para después de C-177 (`estado/C-177.md`):
 - **El `PATCH` de Verificaciones devuelve el perfil entero** al administrador que aprueba (es del panel, no público): pasarlo a lista blanca, como el `GET` de C-277.
 - **`/favicon.ico` responde 404** en el panel (Chrome lo pide en cada sesión nueva). Es de antes de C-276.
 - **C-278 (17/11, rc.93):** la lista sin las cuatro cifras de arriba, que repetían los filtros (**hecha y en producción** el 17/11). En la copia principal de la PC de Andrés, `.next/dev/types` (del 06/11) rompe el chequeo de tipos: se borra `.next/dev` cuando nadie use `next dev` ahí.
+- **G-78 · Productos 2.0 (hecha, rc.125, 01/12/2026; `estado/G-78.md`):** auditoría completa de `Admin → Catálogo → Productos` con stock y precio directo en lista, Kardex (`stock_movements`), ficha por pestañas, alta en 4 pasos, edición en lote por vistas con `Antes → Después`, importación `.json` en 4 pasos, filtros compactos y retiro de SADES / ElectroCaja (la futura integración con **L2 Go** queda como tarea aparte).
 
 **Limpieza (sin urgencia):**
 - Al cerrar el ciclo de pruebas: borrar el esquema `rev10_demo` y los archivos de prueba de `private-uploads/signatures/` (local).

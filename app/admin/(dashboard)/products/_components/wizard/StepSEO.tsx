@@ -10,10 +10,16 @@ import { Campo } from './Campo';
 const TITULO_MAX = 70;
 const DESCRIPCION_MAX = 160;
 
-export default function StepSEO({ data, onChange }: StepProps) {
+interface StepSEOProps extends StepProps {
+  /** G-78: al editar, muestra el slug real del producto en lugar de recalcularlo desde el nombre */
+  slugActual?: string | null;
+}
+
+export default function StepSEO({ data, onChange, slugActual }: StepSEOProps) {
   const titulo = data.seoTitle || data.name;
   const descripcion = data.seoDescription || data.description?.substring(0, DESCRIPCION_MAX) || '';
-  const slug = data.name ? data.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'producto';
+  const slugCalculado = data.name ? data.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'producto';
+  const slug = slugActual?.trim() || slugCalculado;
 
   return (
     <div className="space-y-5">
@@ -24,7 +30,14 @@ export default function StepSEO({ data, onChange }: StepProps) {
 
       <Campo
         id="seo-titulo"
-        label={<span className="flex w-full justify-between gap-2">Título <span className={`font-normal tabular-nums ${titulo.length > 60 ? 'text-warning-strong' : 'text-muted'}`}>{titulo.length}/{TITULO_MAX}</span></span>}
+        label={
+          <span className="flex w-full justify-between gap-2">
+            Título{' '}
+            <span className={`font-normal tabular-nums ${titulo.length >= TITULO_MAX ? 'font-semibold text-deal' : titulo.length > 60 ? 'font-semibold text-brand-700' : 'text-muted'}`}>
+              {titulo.length}/{TITULO_MAX}
+            </span>
+          </span>
+        }
       >
         <input
           id="seo-titulo"
@@ -39,7 +52,14 @@ export default function StepSEO({ data, onChange }: StepProps) {
 
       <Campo
         id="seo-descripcion"
-        label={<span className="flex w-full justify-between gap-2">Descripción <span className={`font-normal tabular-nums ${data.seoDescription.length > 150 ? 'text-warning-strong' : 'text-muted'}`}>{data.seoDescription.length}/{DESCRIPCION_MAX}</span></span>}
+        label={
+          <span className="flex w-full justify-between gap-2">
+            Descripción{' '}
+            <span className={`font-normal tabular-nums ${data.seoDescription.length >= DESCRIPCION_MAX ? 'font-semibold text-deal' : data.seoDescription.length > 150 ? 'font-semibold text-brand-700' : 'text-muted'}`}>
+              {data.seoDescription.length}/{DESCRIPCION_MAX}
+            </span>
+          </span>
+        }
       >
         <textarea
           id="seo-descripcion"

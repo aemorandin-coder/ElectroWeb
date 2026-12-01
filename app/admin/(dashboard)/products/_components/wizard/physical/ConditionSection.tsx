@@ -1,5 +1,6 @@
 'use client';
 
+import Opcion from '@/components/admin/Opcion';
 import {
   CONDITIONS,
   CONDITION_HELP,
@@ -37,16 +38,15 @@ export default function ConditionSection({ data, onChange, errors }: Pick<StepPr
         <legend className={wizardLabel}>Condición</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {CONDITIONS.map((c) => (
-            <button
+            <Opcion
               key={c}
               type="button"
               aria-pressed={data.condition === c}
+              elegida={data.condition === c}
+              titulo={CONDITION_LABEL[c]}
+              detalle={CONDITION_HELP[c]}
               onClick={() => onChange({ condition: c, ...(c === 'NEW' ? { conditionGrade: '', packaging: '' } : {}) })}
-              className={`${wizardChoice(data.condition === c)} flex flex-col items-start gap-0.5 p-3 text-left`}
-            >
-              <span className="text-sm font-semibold text-ink">{CONDITION_LABEL[c]}</span>
-              <span className="text-xs text-muted">{CONDITION_HELP[c]}</span>
-            </button>
+            />
           ))}
         </div>
       </fieldset>
@@ -55,7 +55,8 @@ export default function ConditionSection({ data, onChange, errors }: Pick<StepPr
         <>
           <fieldset>
             <legend className={wizardLabel}>
-              Estado estético{needsGrade(data.condition) ? '' : ' (opcional)'}
+              Estado estético
+              {needsGrade(data.condition) ? <span className="text-deal" aria-hidden="true"> *</span> : ' (opcional)'}
             </legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {GRADES.map((g) => (
@@ -75,10 +76,10 @@ export default function ConditionSection({ data, onChange, errors }: Pick<StepPr
           </fieldset>
 
           <fieldset>
-            <legend className={wizardLabel}>Empaque</legend>
+            <legend className={wizardLabel}>Empaque <span className="text-deal" aria-hidden="true">*</span></legend>
             <div className="flex flex-wrap gap-2">
               {PACKAGINGS.map((p) => (
-                <button key={p} type="button" aria-pressed={data.packaging === p} onClick={() => onChange({ packaging: p })} className={`${wizardChoice(data.packaging === p)} px-4 py-2 text-sm font-semibold`}>
+                <button key={p} type="button" aria-pressed={data.packaging === p} onClick={() => onChange({ packaging: p })} className={`${wizardChoice(data.packaging === p)} min-h-11 px-4 py-2 text-sm font-semibold`}>
                   {PACKAGING_LABEL[p]}
                 </button>
               ))}
@@ -89,7 +90,7 @@ export default function ConditionSection({ data, onChange, errors }: Pick<StepPr
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="c-included" className={wizardLabel}>
-                Qué incluye
+                Qué incluye <span className="text-deal" aria-hidden="true">*</span>
               </label>
               <textarea id="c-included" rows={2} value={data.includedItems} onChange={(e) => onChange({ includedItems: e.target.value })} placeholder="Ej: Consola, 1 control, cable HDMI y cable de corriente" className={`${wizardInput(!!errors.includedItems)} h-auto py-2`} />
               {err('includedItems')}

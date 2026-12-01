@@ -10,6 +10,11 @@ Cada versión que se sube a producción tiene su número, su etiqueta de git (`v
 - Un bloque de deploy = una versión. `package.json`, esta lista y la etiqueta se actualizan en el mismo commit que arma el bloque. En el servidor, `git describe --tags` dice cuál está corriendo.
 - **Por módulo (desde C-168):** cada módulo del panel lleva su propia versión en `lib/modulos.ts`, con la misma regla. Cada tarea que toca archivos de un módulo le sube la versión (`npm run check:modulos` falla si no), y esta lista agrupa los cambios por módulo (`### Productos 1.1.0 (C-169)`). La página Administración → Versiones los muestra.
 
+## [1.0.0-rc.127] - 2026-12-01
+**Departamento adaptable y cuadrícula uniforme en `/categorias` (`G-79b`, Opción A):** mejora visual del bloque de Departamentos para aprovechar el ancho completo cuando existe un solo departamento y ordenar siempre sus subcategorías en columnas parejas. Sin cambios de base de datos, variables de entorno ni crons.
+### Tienda 1.28.1 (G-79b)
+- **Bloque adaptable (`app/categorias/CategoriasClient.tsx`):** con 1 solo departamento (*Ferretería*), cambia el título a *Departamento* y ocupa el 100 % del ancho alineado con *Tecnología y digital*, mostrando su presentación a la izquierda y sus subcategorías a la derecha en cuadrícula uniforme (`2×4` en `1440 px`, `4×2` en `768–1024 px` y `1` columna en `360 px`); con 2 o más departamentos pasa automáticamente a 2 columnas simétricas con subcategorías en cuadrícula interna de 2 columnas.
+
 ## [1.0.0-rc.126] - 2026-12-01
 **Categorías 2.0 (`G-79`):** renovación integral de la sección de Categorías en panel, APIs, esquema de base de datos, promociones, búsqueda, Open Graph y vitrina pública (decisiones A1–A5).
 - **Cambio de base aditivo:** columnas `sortOrder` (`Int @default(0)`) y `previousSlugs` (`String[] @default([])`) más índices `[parentId]` e `[isDepartment, sortOrder]` en `categories`, e índices compuestos `[status, categoryId]` y `[categoryId, deletedAt]` en `products`. Sin `DROP`, sin `ALTER ... TYPE`, sin variables de entorno nuevas y sin crons nuevos.

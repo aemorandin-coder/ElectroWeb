@@ -128,61 +128,130 @@ export default function CategoriasClient({
           {depsVisibles.length > 0 && (
             <section aria-labelledby="departamentos-heading" className="space-y-3">
               <div className="flex items-baseline justify-between gap-2">
-                <h2 id="departamentos-heading" className="text-base font-bold text-ink sm:text-lg">Departamentos</h2>
+                <h2 id="departamentos-heading" className="text-base font-bold text-ink sm:text-lg">
+                  {depsVisibles.length === 1 ? 'Departamento' : 'Departamentos'}
+                </h2>
               </div>
-              <ul className="grid gap-4 lg:grid-cols-2">
-                {depsVisibles.map(({ cat: dep, hijosCoincidentes }) => (
-                  <li key={dep.id}>
-                    <article className="flex h-full flex-col gap-4 rounded-2xl border border-brand-200 bg-white p-4 transition-colors hover:border-brand-300 sm:p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <Link
-                          href={`/categorias/${dep.slug}`}
-                          className="group flex min-w-0 flex-1 items-start gap-3.5 focus-visible:outline-2 focus-visible:outline-brand-500"
-                        >
-                          <span className="iconos-marca flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 transition-colors group-hover:bg-brand-100">
-                            <CategoryIconRenderer iconName={dep.icon} categoryName={dep.name} className="h-6 w-6" />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block text-base font-bold text-ink group-hover:text-brand-600 sm:text-lg">
-                              {dep.name}
-                            </span>
-                            <span className="mt-0.5 block text-xs font-medium tabular-nums text-muted">
-                              {contar(dep.count)}
-                            </span>
-                            {dep.description && (
-                              <span className="mt-1.5 block max-w-prose text-xs leading-relaxed text-ink-soft">
-                                {dep.description}
-                              </span>
-                            )}
-                          </span>
-                        </Link>
-                        <Link
-                          href={`/categorias/${dep.slug}`}
-                          className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-brand-600 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-500"
-                        >
-                          Ver todo <IconoFlechaDerecha className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Link>
-                      </div>
+              <ul className={`grid grid-cols-1 gap-4 ${depsVisibles.length > 1 ? 'lg:grid-cols-2' : ''}`}>
+                {depsVisibles.map(({ cat: dep, hijosCoincidentes }) => {
+                  const anchoCompleto = depsVisibles.length === 1 && hijosCoincidentes.length > 0;
 
-                      {hijosCoincidentes.length > 0 && (
-                        <ul className="flex flex-wrap gap-2 border-t border-line pt-3" aria-label={`Subcategorías de ${dep.name}`}>
-                          {hijosCoincidentes.map((hijo) => (
-                            <li key={hijo.id}>
+                  const celdaSubcategoria = (hijo: PublicSubcategoryChip) => (
+                    <li key={hijo.id}>
+                      <Link
+                        href={`/categorias/${hijo.slug}`}
+                        className="group flex h-full min-h-11 items-center justify-between gap-2 rounded-xl border border-line bg-surface/70 px-2.5 py-2 transition-colors hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-500"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="iconos-marca flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-brand-700 ring-1 ring-inset ring-line transition-colors group-hover:ring-brand-200">
+                            <CategoryIconRenderer iconName={hijo.icon} categoryName={hijo.name} className="h-4 w-4" />
+                          </span>
+                          <span className="line-clamp-2 text-xs font-semibold leading-snug text-ink group-hover:text-brand-700">
+                            {hijo.name}
+                          </span>
+                        </span>
+                        <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-xs font-semibold tabular-nums text-muted ring-1 ring-inset ring-line">
+                          {hijo.count}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+
+                  if (anchoCompleto) {
+                    return (
+                      <li key={dep.id}>
+                        <article className="grid grid-cols-1 gap-4 rounded-2xl border border-brand-200 bg-white p-4 transition-colors hover:border-brand-300 sm:p-5 lg:grid-cols-[minmax(14rem,16.5rem)_minmax(0,1fr)] lg:items-center lg:gap-5 lg:p-5">
+                          <div className="flex h-full flex-col justify-between gap-4">
+                            <Link
+                              href={`/categorias/${dep.slug}`}
+                              className="group flex min-w-0 items-start gap-3.5 focus-visible:outline-2 focus-visible:outline-brand-500"
+                            >
+                              <span className="iconos-marca flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 transition-colors group-hover:bg-brand-100">
+                                <CategoryIconRenderer iconName={dep.icon} categoryName={dep.name} className="h-6 w-6" />
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-base font-bold text-ink group-hover:text-brand-600 sm:text-lg">
+                                  {dep.name}
+                                </span>
+                                <span className="mt-0.5 block text-xs font-medium tabular-nums text-muted">
+                                  {contar(dep.count)}
+                                </span>
+                                {dep.description && (
+                                  <span className="mt-1.5 block max-w-prose text-xs leading-relaxed text-ink-soft">
+                                    {dep.description}
+                                  </span>
+                                )}
+                              </span>
+                            </Link>
+                            <div>
                               <Link
-                                href={`/categorias/${hijo.slug}`}
-                                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink-soft transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-500"
+                                href={`/categorias/${dep.slug}`}
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-50 px-3.5 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-brand-500"
                               >
-                                <CategoryIconRenderer iconName={hijo.icon} categoryName={hijo.name} className="h-3.5 w-3.5 text-brand-700" />
-                                <span>{hijo.name}</span>
-                                <span className="tabular-nums text-muted">{hijo.count}</span>
+                                Ver todo {dep.name}
+                                <IconoFlechaDerecha className="h-3.5 w-3.5" aria-hidden="true" />
                               </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </article>
-                  </li>
-                ))}
+                            </div>
+                          </div>
+
+                          <div className="border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                            <ul
+                              className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4"
+                              aria-label={`Subcategorías de ${dep.name}`}
+                            >
+                              {hijosCoincidentes.map(celdaSubcategoria)}
+                            </ul>
+                          </div>
+                        </article>
+                      </li>
+                    );
+                  }
+
+                  return (
+                    <li key={dep.id}>
+                      <article className="flex h-full flex-col gap-4 rounded-2xl border border-brand-200 bg-white p-4 transition-colors hover:border-brand-300 sm:p-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <Link
+                            href={`/categorias/${dep.slug}`}
+                            className="group flex min-w-0 flex-1 items-start gap-3.5 focus-visible:outline-2 focus-visible:outline-brand-500"
+                          >
+                            <span className="iconos-marca flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 transition-colors group-hover:bg-brand-100">
+                              <CategoryIconRenderer iconName={dep.icon} categoryName={dep.name} className="h-6 w-6" />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-base font-bold text-ink group-hover:text-brand-600 sm:text-lg">
+                                {dep.name}
+                              </span>
+                              <span className="mt-0.5 block text-xs font-medium tabular-nums text-muted">
+                                {contar(dep.count)}
+                              </span>
+                              {dep.description && (
+                                <span className="mt-1.5 block max-w-prose text-xs leading-relaxed text-ink-soft">
+                                  {dep.description}
+                                </span>
+                              )}
+                            </span>
+                          </Link>
+                          <Link
+                            href={`/categorias/${dep.slug}`}
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl bg-brand-50 px-3 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-brand-500"
+                          >
+                            Ver todo <IconoFlechaDerecha className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
+                        </div>
+
+                        {hijosCoincidentes.length > 0 && (
+                          <ul
+                            className="grid grid-cols-1 gap-2 border-t border-line pt-3.5 sm:grid-cols-2"
+                            aria-label={`Subcategorías de ${dep.name}`}
+                          >
+                            {hijosCoincidentes.map(celdaSubcategoria)}
+                          </ul>
+                        )}
+                      </article>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}

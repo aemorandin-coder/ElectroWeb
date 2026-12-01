@@ -4,7 +4,7 @@ import { getMaintenanceState, getRequestIP, isMaintenanceExemptPath, maintenance
 import { scheduleExchangeRateRefresh } from '@/lib/exchange-rate';
 import { isFlyerCode, STUDIO_COOKIE, STUDIO_COOKIE_DAYS } from '@/lib/studio/code';
 import { APIS_CONTADORA, INICIO_CONTADORA, PAGINAS_CONTADORA, PAGINAS_SOLO_DUENO } from '@/lib/auth-helpers';
-import { direccionActual } from '@/lib/direcciones-anteriores';
+import { direccionActual, direccionActualCategoria } from '@/lib/direcciones-anteriores';
 import { CABECERA_VERSION, VERSION_PESTANA } from '@/lib/version-build';
 import { origenPermitido } from '@/lib/origen-peticion';
 
@@ -203,6 +203,19 @@ export default withAuth(
       const actual = await direccionActual(slug);
       if (actual) {
         const destino = new URL(`/productos/${encodeURIComponent(actual)}`, req.url);
+        destino.search = req.nextUrl.search;
+        return NextResponse.redirect(destino, 308);
+      }
+    }
+
+    // Direcciones anteriores de categorías fusionadas (G-79): redirige 308 a la categoría destino
+    const enCategoria = pathname.match(/^\/categorias\/([^/]+)\/?$/);
+    if (enCategoria) {
+      let slug = enCategoria[1];
+      try { slug = decodeURIComponent(slug); } catch { /* slug inválido: la ruta responde 404 */ }
+      const actual = await direccionActualCategoria(slug);
+      if (actual) {
+        const destino = new URL(`/categorias/${encodeURIComponent(actual)}`, req.url);
         destino.search = req.nextUrl.search;
         return NextResponse.redirect(destino, 308);
       }

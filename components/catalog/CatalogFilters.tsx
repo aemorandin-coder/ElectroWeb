@@ -49,8 +49,24 @@ export default function CatalogFilters({ params, categories, ubicaciones = [], t
                 aria-current={params.category === category.slug ? 'true' : undefined}
               >
                 <span className="min-w-0 truncate">{category.name}</span>
-                <span className="text-xs text-muted">{category.count}</span>
+                <span className="text-xs tabular-nums text-muted">{category.count}</span>
               </Link>
+              {category.hijos && category.hijos.length > 0 && (
+                <ul className="ml-3 mt-0.5 space-y-0.5 border-l border-line pl-2">
+                  {category.hijos.map((hijo) => (
+                    <li key={hijo.id}>
+                      <Link
+                        href={catalogHref(params, { category: hijo.slug })}
+                        className={categoryLinkClass(params.category === hijo.slug)}
+                        aria-current={params.category === hijo.slug ? 'true' : undefined}
+                      >
+                        <span className="min-w-0 truncate">{hijo.name}</span>
+                        <span className="text-xs tabular-nums text-muted">{hijo.count}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>

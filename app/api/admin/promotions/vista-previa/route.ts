@@ -7,18 +7,20 @@ import type { Prisma } from '@prisma/client';
 import { authOptions } from '@/lib/auth';
 import { isAuthorized } from '@/lib/auth-helpers';
 import { prisma } from '@/lib/prisma';
+import { expandirCategoryIds } from '@/lib/categorias/arbol';
 import { erroresZod } from '@/lib/promotions-admin';
 import { promotionSchema } from '@/lib/validations/promotion';
 
 /** Lo que la tienda muestra de una promoción: productos físicos publicados (los digitales nunca llevan descuento) */
-function enTienda(d: { kind: 'AUTOMATIC' | 'COUPON'; scope: 'ALL' | 'CATEGORY' | 'PRODUCT'; categoryIds: string[]; productIds: string[] }): Prisma.ProductWhereInput {
+async function enTienda(d: { kind: 'AUTOMATIC' | 'COUPON'; scope: 'ALL' | 'CATEGORY' | 'PRODUCT'; categoryIds: string[]; productIds: string[] }): Promise<Prisma.ProductWhereInput> {
+  const categoryIds = d.scope === 'CATEGORY' ? await expandirCategoryIds(d.categoryIds) : [];
   return {
     status: 'PUBLISHED',
     productType: 'PHYSICAL',
     deletedAt: null,
     // C-119: los usados, reacondicionados y de caja abierta no llevan cupón (las ofertas sí)
     ...(d.kind === 'COUPON' ? { condition: 'NEW' as const } : {}),
-    ...(d.scope === 'CATEGORY' ? { categoryId: { in: d.categoryIds } } : d.scope === 'PRODUCT' ? { id: { in: d.productIds } } : {}),
+    ...(d.scope === 'CATEGORY' ? { categoryId: { in: categoryIds } } : d.scope === 'PRODUCT' ? { id: { in: d.productIds } } : {}),
   };
 }
 
@@ -36,11 +38,16 @@ export async function POST(request: NextRequest) {
   const actual = id ? await prisma.promotion.findUnique({ where: { id } }) : null;
   if (id && !actual) return NextResponse.json({ error: 'No existe' }, { status: 404 });
 
+  const [whereNuevo, whereAntes] = await Promise.all([
+    enTienda(parsed.data),
+    actual ? enTienda(actual) : Promise.resolve(null),
+  ]);
+
   const [productos, antes] = await Promise.all([
-    prisma.product.count({ where: enTienda(parsed.data) }),
-    actual
+    prisma.product.count({ where: whereNuevo }),
+    whereAntes && actual
       ? Promise.all([
-        prisma.product.count({ where: enTienda(actual) }),
+        prisma.product.count({ where: whereAntes }),
         prisma.promotionRedemption.groupBy({ by: ['userId'], where: { promotionId: actual.id } }),
         prisma.promotionRedemption.aggregate({ where: { promotionId: actual.id }, _sum: { amountUSD: true }, _count: true }),
       ])

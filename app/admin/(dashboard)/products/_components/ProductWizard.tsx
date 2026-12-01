@@ -63,37 +63,60 @@ const CREACION_INICIAL: WizardData = { ...DEFAULT_WIZARD_DATA, productType: 'PHY
  * Usa `components/admin/Pasos` en 4 pasos claros, selector inline Físico/Digital, fotos visibles en móvil
  * y "Google y redes" colapsable en el último paso.
  */
-export default function ProductWizard() {
+export default function ProductWizard({
+  initialCategoryId,
+}: {
+  initialCategoryId?: string;
+} = {}) {
   const router = useRouter();
   const { data: sesion } = useSession();
   const yo = sesion?.user?.id;
 
+  const baseInicial = useMemo<WizardData>(
+    () => ({
+      ...CREACION_INICIAL,
+      ...(initialCategoryId ? { categoryId: initialCategoryId } : {}),
+    }),
+    [initialCategoryId],
+  );
+
   const [step, setStep] = useState(0);
-  const [data, setData] = useState<WizardData>(CREACION_INICIAL);
+  const [data, setData] = useState<WizardData>(() => ({
+    ...CREACION_INICIAL,
+    ...(initialCategoryId ? { categoryId: initialCategoryId } : {}),
+  }));
   const [categories, setCategories] = useState<Category[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
 
   const tipo = (data.productType ?? 'PHYSICAL') as 'PHYSICAL' | 'DIGITAL';
-  const hayCambios = useMemo(() => !iguales(data, CREACION_INICIAL), [data]);
+  const hayCambios = useMemo(() => !iguales(data, baseInicial), [data, baseInicial]);
 
   const clave = yo ? `product:nuevo:${yo}` : null;
   const { borrador, limpiar: limpiarBorrador } = useBorradorLocal<WizardData>({
     clave,
     datos: data,
-    base: CREACION_INICIAL,
+    base: baseInicial,
     baseVersion: null,
     sucio: hayCambios,
     schemaVersion: PRODUCTO_BORRADOR_VERSION,
-    defaults: CREACION_INICIAL,
+    defaults: baseInicial,
   });
 
   useEffect(() => {
     fetch('/api/categories')
       .then((r) => (r.ok ? r.json() : []))
-      .then(setCategories)
+      .then((lista: Category[]) => {
+        const seguras = Array.isArray(lista) ? lista : [];
+        setCategories(seguras);
+        if (initialCategoryId && !seguras.some((c) => c.id === initialCategoryId)) {
+          setData((prev) =>
+            prev.categoryId === initialCategoryId ? { ...prev, categoryId: '' } : prev,
+          );
+        }
+      })
       .catch(() => {});
-  }, []);
+  }, [initialCategoryId]);
 
   const merge = useCallback((updates: Partial<WizardData>) => {
     setData((prev) => ({ ...prev, ...updates }));

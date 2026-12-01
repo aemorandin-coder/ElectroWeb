@@ -8,7 +8,7 @@ import { CUENTA_VISIBLE_DESDE } from '@/lib/inicio/reparto';
 import type { CasillaCategoria, MasCategorias } from '@/lib/queries/home';
 
 // Hasta 4 por fila; con 5 o 6, dos filas de 3 (Tailwind necesita las clases escritas enteras)
-const COLUMNAS = ['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-3', 'grid-cols-3'];
+const COLUMNAS = ['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'lg:grid-cols-2 xl:grid-cols-4', 'grid-cols-3', 'grid-cols-3'];
 
 const CASILLA =
   'group flex h-full overflow-hidden rounded-xl border border-line bg-white transition-colors hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-brand-500';
@@ -49,7 +49,7 @@ export default function CategoryRail({ casillas, mas }: { casillas: CasillaCateg
                     <Image src={categoria.foto} alt="" fill sizes="112px" className="object-contain" />
                   ) : (
                     <span className="iconos-marca flex h-full items-center justify-center text-brand-700">
-                      <CategoryIconRenderer iconName={categoria.icon} className="h-8 w-8" />
+                      <CategoryIconRenderer iconName={categoria.icon} categoryName={categoria.name} className="h-8 w-8" />
                     </span>
                   )}
                 </span>

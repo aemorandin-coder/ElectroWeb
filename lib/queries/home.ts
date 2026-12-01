@@ -6,9 +6,11 @@
 import { cache } from 'react';
 import type { PaymentMethodType, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { expandirCategoryIds, getCategoriasArbol } from '@/lib/categorias/arbol';
 import { publicProductInclude, toPublicProduct, type PublicProduct } from '@/lib/dto/product';
 import { conOfertas, filtroEnOferta } from '@/lib/promotions';
 import { repartirCategorias } from '@/lib/inicio/reparto';
+import { ordenarCategoriasLista } from '@/lib/validations/category';
 import {
   etiquetaPlataforma, extraerYoutubeId, lanzamientoActivo, nombreBaseJuego, paletaLanzamiento, type PaletaLanzamiento,
 } from '@/lib/lanzamiento';
@@ -87,6 +89,7 @@ export interface HomeCategory {
   color: string | null;
   image: string | null;
   productCount: number;
+  sortOrder?: number;
   /** C-200: es un departamento aparte (Ferretería): los chips del inicio lo muestran con su ícono */
   esDepartamento?: boolean;
 }
@@ -95,7 +98,7 @@ export interface HomeCategory {
 export interface Departamento extends HomeCategory {
   /** Lo que escribió el equipo en Categorías: va como aviso arriba de su vitrina y de su página */
   description: string | null;
-  /** Sus subcategorías con productos visibles, de más a menos */
+  /** Sus subcategorías con productos visibles, según orden manual o de más a menos */
   hijos: HomeCategory[];
   /** Su id y los de todas sus subcategorías (para filtrar sus productos) */
   ids: string[];
@@ -109,10 +112,10 @@ export const getDepartamentos = cache(async (): Promise<Departamento[]> => {
   const filas = await prisma.category.findMany({
     where: { isDepartment: true },
     select: {
-      id: true, name: true, slug: true, icon: true, color: true, image: true, description: true,
-      children: { select: { id: true, name: true, slug: true, icon: true, color: true, image: true } },
+      id: true, name: true, slug: true, icon: true, description: true, sortOrder: true,
+      children: { select: { id: true, name: true, slug: true, icon: true, sortOrder: true } },
     },
-    orderBy: { name: 'asc' },
+    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
   });
   if (filas.length === 0) return [];
   const todos = filas.flatMap((d) => [d.id, ...d.children.map((c) => c.id)]);
@@ -122,16 +125,18 @@ export const getDepartamentos = cache(async (): Promise<Departamento[]> => {
     _count: { categoryId: true },
   });
   const cuenta = new Map(cuentas.map((c) => [c.categoryId, c._count.categoryId]));
-  return filas
+  const resultado = filas
     .map(({ children, ...d }) => {
-      const hijos = children
-        .map((c) => ({ ...c, productCount: cuenta.get(c.id) ?? 0 }))
-        .filter((c) => c.productCount > 0)
-        .sort((a, b) => b.productCount - a.productCount || a.name.localeCompare(b.name, 'es'));
+      const hijos = ordenarCategoriasLista(
+        children
+          .map((c) => ({ ...c, color: null, image: null, productCount: cuenta.get(c.id) ?? 0 }))
+          .filter((c) => c.productCount > 0),
+      );
       const productCount = (cuenta.get(d.id) ?? 0) + hijos.reduce((suma, h) => suma + h.productCount, 0);
-      return { ...d, productCount, hijos, ids: [d.id, ...children.map((c) => c.id)] };
+      return { ...d, color: null, image: null, productCount, hijos, ids: [d.id, ...children.map((c) => c.id)] };
     })
     .filter((d) => d.productCount > 0);
+  return ordenarCategoriasLista(resultado);
 });
 
 /**
@@ -275,27 +280,48 @@ export const getCodigosDigitales = cache(async (max = 12): Promise<PublicProduct
   return conOfertas(rows.map(toPublicProduct));
 });
 
-/** Categorías ordenadas por cantidad de productos visibles (solo las que tienen alguno), fuera de los departamentos aparte. */
+/**
+ * Categorías raíz de Tecnología (sumando los productos de sus subcategorías directas), ordenadas por `sortOrder`
+ * y cantidad de productos visibles. Excluye los departamentos aparte (`visiblesDelInicio`).
+ */
 async function categoriesByProductCount(max: number): Promise<HomeCategory[]> {
-  const counts = await prisma.product.groupBy({
-    by: ['categoryId'],
-    where: await visiblesDelInicio(),
-    _count: { categoryId: true },
-    orderBy: { _count: { categoryId: 'desc' } },
-    take: clampLimit(max),
-  });
+  const [counts, arbol] = await Promise.all([
+    prisma.product.groupBy({
+      by: ['categoryId'],
+      where: await visiblesDelInicio(),
+      _count: { categoryId: true },
+    }),
+    getCategoriasArbol(),
+  ]);
   if (counts.length === 0) return [];
 
-  const categories = await prisma.category.findMany({
-    where: { id: { in: counts.map((c) => c.categoryId) } },
-    select: { id: true, name: true, slug: true, icon: true, color: true, image: true },
-  });
-  const byId = new Map(categories.map((category) => [category.id, category]));
+  const byId = new Map(arbol.map((c) => [c.id, c]));
+  const porRaiz = new Map<string, number>();
+  for (const c of counts) {
+    const cat = byId.get(c.categoryId);
+    if (!cat) continue;
+    const raizId = cat.parentId ?? cat.id;
+    const raiz = byId.get(raizId);
+    if (!raiz || raiz.isDepartment) continue;
+    porRaiz.set(raizId, (porRaiz.get(raizId) ?? 0) + c._count.categoryId);
+  }
 
-  return counts.flatMap((c) => {
-    const category = byId.get(c.categoryId);
-    return category ? [{ ...category, productCount: c._count.categoryId }] : [];
-  });
+  const lista: HomeCategory[] = [];
+  for (const [id, productCount] of porRaiz.entries()) {
+    const cat = byId.get(id);
+    if (!cat || productCount <= 0) continue;
+    lista.push({
+      id: cat.id,
+      name: cat.name,
+      slug: cat.slug,
+      icon: cat.icon,
+      color: null,
+      image: null,
+      sortOrder: cat.sortOrder,
+      productCount,
+    });
+  }
+  return ordenarCategoriasLista(lista).slice(0, clampLimit(max));
 }
 
 /**
@@ -304,7 +330,9 @@ async function categoriesByProductCount(max: number): Promise<HomeCategory[]> {
  */
 export const getCategoriesRail = cache(async (max?: number): Promise<HomeCategory[]> => {
   const limite = max ?? (await getHomeSettings()).maxCategoriesDisplay;
-  const departamentos = (await getDepartamentos()).map(({ id, name, slug, icon, color, image, productCount }) => ({ id, name, slug, icon, color, image, productCount, esDepartamento: true }));
+  const departamentos = (await getDepartamentos()).map(({ id, name, slug, icon, productCount, sortOrder }) => ({
+    id, name, slug, icon, color: null, image: null, productCount, sortOrder, esDepartamento: true,
+  }));
   return [...departamentos, ...(await categoriesByProductCount(limite))].slice(0, clampLimit(limite));
 });
 
@@ -322,14 +350,29 @@ export interface MasCategorias {
   fotos: string[];
 }
 
-/** La foto de una categoría (o de un departamento con sus subcategorías): la de un producto suyo visible */
-async function fotoDeCategoria(ids: string[]): Promise<string | null> {
-  const fila = await prisma.product.findFirst({
-    where: await visibleProducts({ categoryId: { in: ids }, mainImage: { not: null } }),
+/**
+ * C-207 / G-79: resuelve en una sola consulta la foto destacada/reciente de cada categoría o grupo (departamento + hijos).
+ */
+async function fotosParaGrupos(grupos: string[][]): Promise<(string | null)[]> {
+  const todosIds = [...new Set(grupos.flat())];
+  if (todosIds.length === 0) return grupos.map(() => null);
+  const filas = await prisma.product.findMany({
+    where: await visibleProducts({ categoryId: { in: todosIds }, mainImage: { not: null } }),
     orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
-    select: { mainImage: true },
+    select: { categoryId: true, mainImage: true },
+    distinct: ['categoryId'],
   });
-  return fila?.mainImage ?? null;
+  const porCat = new Map<string, string>();
+  for (const f of filas) {
+    if (f.mainImage && !porCat.has(f.categoryId)) porCat.set(f.categoryId, f.mainImage);
+  }
+  return grupos.map((ids) => {
+    for (const id of ids) {
+      const foto = porCat.get(id);
+      if (foto) return foto;
+    }
+    return null;
+  });
 }
 
 /**
@@ -339,32 +382,43 @@ async function fotoDeCategoria(ids: string[]): Promise<string | null> {
  */
 export const getCompraPorCategoria = cache(async (max?: number): Promise<{ casillas: CasillaCategoria[]; mas: MasCategorias | null }> => {
   const limite = clampLimit(max ?? (await getHomeSettings()).maxCategoriesDisplay);
-  const departamentos = await getDepartamentos();
+  const [departamentos, arbol] = await Promise.all([getDepartamentos(), getCategoriasArbol()]);
   const lista: HomeCategory[] = [
-    ...departamentos.map(({ id, name, slug, icon, color, image, productCount }) => ({ id, name, slug, icon, color, image, productCount, esDepartamento: true })),
+    ...departamentos.map(({ id, name, slug, icon, productCount, sortOrder }) => ({
+      id, name, slug, icon, color: null, image: null, productCount, sortOrder, esDepartamento: true,
+    })),
     ...(await categoriesByProductCount(MAX_LIMIT)),
   ];
   const { solas, resto } = repartirCategorias(lista, limite);
-  const idsDe = (categoria: HomeCategory) => departamentos.find((d) => d.id === categoria.id)?.ids ?? [categoria.id];
-  const [fotos, fotosResto] = await Promise.all([
-    Promise.all(solas.map((categoria) => fotoDeCategoria(idsDe(categoria)))),
-    Promise.all(resto.slice(0, 4).map((categoria) => fotoDeCategoria(idsDe(categoria)))),
-  ]);
+  const hijosPorPadre = new Map<string, string[]>();
+  for (const c of arbol) {
+    if (c.parentId) hijosPorPadre.set(c.parentId, [...(hijosPorPadre.get(c.parentId) ?? []), c.id]);
+  }
+  const idsDe = (categoria: HomeCategory) =>
+    departamentos.find((d) => d.id === categoria.id)?.ids ?? [categoria.id, ...(hijosPorPadre.get(categoria.id) ?? [])];
+
+  const gruposSolas = solas.map(idsDe);
+  const gruposResto = resto.slice(0, 4).map(idsDe);
+  const fotosTodas = await fotosParaGrupos([...gruposSolas, ...gruposResto]);
+  const fotos = fotosTodas.slice(0, solas.length);
+  const fotosResto = fotosTodas.slice(solas.length);
+
   return {
-    casillas: solas.map((categoria, i) => ({ ...categoria, foto: fotos[i] })),
+    casillas: solas.map((categoria, i) => ({ ...categoria, foto: fotos[i] ?? null })),
     mas: resto.length > 0 ? { nombres: resto.map((categoria) => categoria.name), fotos: fotosResto.filter((foto): foto is string => Boolean(foto)) } : null,
   };
 });
 
-/** Las `n` categorías con más productos, cada una con sus productos (destacados primero). */
+/** Las `n` categorías con más productos, cada una con sus productos (incluyendo subcategorías, destacados primero). */
 export const getTopCategoriesWithProducts = cache(
   async (n = 3, perCategory = 10): Promise<Array<{ category: HomeCategory; products: PublicProduct[] }>> => {
     const categories = await categoriesByProductCount(n);
 
     return Promise.all(
       categories.map(async (category) => {
+        const ids = await expandirCategoryIds([category.id]);
         const rows = await prisma.product.findMany({
-          where: await visibleProducts({ categoryId: category.id }),
+          where: await visibleProducts({ categoryId: { in: ids } }),
           include: publicProductInclude,
           orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
           take: clampLimit(perCategory),

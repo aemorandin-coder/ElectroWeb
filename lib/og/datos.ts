@@ -12,7 +12,9 @@ import { getPlatform } from '@/lib/digital-catalog';
 import type { PublicProduct } from '@/lib/dto/product';
 import { prisma } from '@/lib/prisma';
 import { categoryText, getCategorySummary, type CategorySummary } from '@/lib/queries/catalog';
+import { getCategoriasArbol } from '@/lib/categorias/arbol';
 import { visibleProducts } from '@/lib/queries/home';
+import { ordenarCategoriasLista } from '@/lib/validations/category';
 import { getProductBySlug } from '@/lib/queries/product';
 import { fotosDeRegalos } from '@/lib/queries/regalos';
 import { absoluteUrl, plainText, siteUrl } from '@/lib/seo';
@@ -69,7 +71,11 @@ export function versionDeProducto(p: PublicProduct): string {
 
 // ---------- Categoría
 
-export const versionDeCategoria = (c: Pick<CategorySummary, 'slug' | 'name'>, fotos: string[]) => version('categoria', c.slug, c.name, ...fotos);
+export const versionDeCategoria = (
+  c: Pick<CategorySummary, 'slug' | 'name' | 'description' | 'brands'>,
+  fotos: string[],
+  deliveryEnabled = false,
+) => version('categoria', c.slug, c.name, c.description ?? '', ...c.brands, deliveryEnabled ? 1 : 0, ...fotos);
 
 // ---------- Páginas
 
@@ -85,12 +91,27 @@ interface ContenidoPagina {
 
 const listaEs = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}` : items[0] ?? '');
 
-/** Las categorías con más productos a la vista, para decir qué vende la tienda sin escribirlo a mano */
+/** Las categorías principales con más productos a la vista (agrupando hijas y departamentos), para decir qué vende la tienda */
 const categoriasPrincipales = cache(async (cuantas: number): Promise<string[]> => {
-  const filas = await prisma.product.groupBy({ by: ['categoryId'], where: await visibleProducts(), _count: { categoryId: true }, orderBy: { _count: { categoryId: 'desc' } }, take: cuantas });
-  const nombres = await prisma.category.findMany({ where: { id: { in: filas.map((f) => f.categoryId) } }, select: { id: true, name: true } });
-  const porId = new Map(nombres.map((c) => [c.id, c.name]));
-  return filas.map((f) => porId.get(f.categoryId)).filter((n): n is string => Boolean(n));
+  const [filas, arbol] = await Promise.all([
+    prisma.product.groupBy({ by: ['categoryId'], where: await visibleProducts(), _count: { categoryId: true } }),
+    getCategoriasArbol(),
+  ]);
+  const porId = new Map(arbol.map((c) => [c.id, c]));
+  const porRaiz = new Map<string, number>();
+  for (const f of filas) {
+    const cat = porId.get(f.categoryId);
+    if (!cat) continue;
+    const raizId = cat.parentId ?? cat.id;
+    porRaiz.set(raizId, (porRaiz.get(raizId) ?? 0) + f._count.categoryId);
+  }
+  const candidatas = [...porRaiz.entries()]
+    .map(([id, productCount]) => {
+      const cat = porId.get(id);
+      return cat ? { name: cat.name, sortOrder: cat.sortOrder, productCount } : null;
+    })
+    .filter((c): c is { name: string; sortOrder: number; productCount: number } => Boolean(c));
+  return ordenarCategoriasLista(candidatas).slice(0, cuantas).map((c) => c.name);
 });
 
 const FIJAS: Record<Exclude<PaginaCompartida, 'inicio' | 'productos' | 'categorias' | 'servicios' | 'cursos' | 'sorteo'>, ContenidoPagina> = {
@@ -195,9 +216,10 @@ async function fotoOIcono(url: string | null, lado: number): Promise<string> {
  * Los productos del mosaico: hasta 4 a la vista, los destacados primero (o los más nuevos). Cambian con el catálogo,
  * y por eso sus fotos entran en la versión: si cambian, cambia la dirección y las redes piden la imagen nueva.
  */
-const fotosElegidas = cache(async (categoriaId: string | null, orden: 'destacados' | 'recientes'): Promise<string[]> => {
+const fotosElegidas = cache(async (categoriaIds: string[] | null, orden: 'destacados' | 'recientes'): Promise<string[]> => {
+  if (categoriaIds && categoriaIds.length === 0) return [];
   const filas = await prisma.product.findMany({
-    where: await visibleProducts({ AND: [categoriaId ? { categoryId: categoriaId } : {}, { mainImage: { not: null } }] }),
+    where: await visibleProducts({ AND: [categoriaIds ? { categoryId: { in: categoriaIds } } : {}, { mainImage: { not: null } }] }),
     orderBy: orden === 'destacados' ? [{ isFeatured: 'desc' }, { createdAt: 'desc' }] : [{ createdAt: 'desc' }],
     select: { mainImage: true },
     take: 4,
@@ -210,7 +232,14 @@ async function fotosDelMosaico(urls: string[]): Promise<string[]> {
   return Promise.all(fotos.filter((f): f is Buffer => f !== null).map((f) => prepararFoto(f, LADO_MOSAICO)));
 }
 
-const idDeCategoria = cache(async (slug: string) => (await prisma.category.findUnique({ where: { slug }, select: { id: true } }))?.id ?? null);
+const idsDeCategoria = cache(async (slug: string): Promise<string[] | null> => {
+  const cat = await prisma.category.findUnique({
+    where: { slug },
+    select: { id: true, children: { select: { id: true } } },
+  });
+  if (!cat) return null;
+  return [cat.id, ...cat.children.map((c) => c.id)];
+});
 
 /** Las fotos del mosaico de una página, según lo que diga su contenido */
 const fotosDePagina = (contenido: ContenidoPagina): Promise<string[]> =>
@@ -241,14 +270,18 @@ export async function tarjetaPara(tipo: TipoTarjeta, clave: string): Promise<Tar
   }
 
   if (tipo === 'categoria') {
-    const categoria = await getCategorySummary(clave);
-    if (!categoria) return null;
-    const urls = await fotosElegidas(await idDeCategoria(clave), 'destacados');
-    const v = versionDeCategoria(categoria, urls);
+    const [categoria, ids, publicos] = await Promise.all([
+      getCategorySummary(clave),
+      idsDeCategoria(clave),
+      getPublicSettings(),
+    ]);
+    if (!categoria || !ids) return null;
+    const urls = await fotosElegidas(ids, 'destacados');
+    const v = versionDeCategoria(categoria, urls, publicos.deliveryEnabled);
     return {
       version: v,
       dibujar: async () => {
-        const [marca, publicos, fotos] = await Promise.all([marcaCompleta(), getPublicSettings(), fotosDelMosaico(urls)]);
+        const [marca, fotos] = await Promise.all([marcaCompleta(), fotosDelMosaico(urls)]);
         const bajada = plainText(categoryText(categoria, publicos.deliveryEnabled), 110);
         return fotos.length > 0
           ? TarjetaVitrina({ estilo: 'oscuro', marca, titulo: categoria.name, bajada, fotos })
@@ -312,10 +345,13 @@ export async function imagenDeCurso(slug: string): Promise<ImagenCompartida | { 
   return imagenGenerada('curso', curso.slug, versionDeCurso(curso), curso.title);
 }
 
-/** La imagen de una categoría, con la versión de sus productos de hoy */
-export async function imagenDeCategoria(categoria: Pick<CategorySummary, 'slug' | 'name'>): Promise<ImagenCompartida> {
-  const urls = await fotosElegidas(await idDeCategoria(categoria.slug), 'destacados');
-  return imagenGenerada('categoria', categoria.slug, versionDeCategoria(categoria, urls), categoria.name);
+/** La imagen de una categoría, con la versión de sus productos de hoy y su texto */
+export async function imagenDeCategoria(
+  categoria: Pick<CategorySummary, 'slug' | 'name' | 'description' | 'brands'>,
+): Promise<ImagenCompartida> {
+  const [ids, publicos] = await Promise.all([idsDeCategoria(categoria.slug), getPublicSettings()]);
+  const urls = ids ? await fotosElegidas(ids, 'destacados') : [];
+  return imagenGenerada('categoria', categoria.slug, versionDeCategoria(categoria, urls, publicos.deliveryEnabled), categoria.name);
 }
 
 /**

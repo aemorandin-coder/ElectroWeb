@@ -421,6 +421,9 @@ model Product {
   @@index([deletedAt, status, stock])
   @@index([deletedAt, supplierId])
   @@index([deletedAt, updatedAt])
+  // G-79: índices compuestos para conteos y filtros por categoría
+  @@index([status, categoryId])
+  @@index([categoryId, deletedAt])
   // C-196: un código del proveedor es un solo producto (sin proveedor o sin código no cuenta: NULL no choca)
   @@unique([supplierId, supplierSku])
   @@map("products")
@@ -662,24 +665,30 @@ model GiftCardTransaction {
 
 
 model Category {
-  id          String    @id @default(cuid())
-  name        String
-  slug        String    @unique
-  description String?
-  image       String?
-  icon        String?   // react-icons name e.g. "FiMonitor"
-  color       String?   // Tailwind color key e.g. "blue", "purple", "green"
-  parentId    String?
-  parent      Category? @relation("CategoryHierarchy", fields: [parentId], references: [id])
-  children    Category[] @relation("CategoryHierarchy")
+  id            String     @id @default(cuid())
+  name          String
+  slug          String     @unique
+  description   String?
+  image         String?
+  icon          String?    // react-icons name e.g. "FiMonitor"
+  color         String?    // Tailwind color key e.g. "blue", "purple", "green"
+  parentId      String?
+  parent        Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children      Category[] @relation("CategoryHierarchy")
   /// C-200: un departamento aparte (Ferretería). Sus productos y los de sus subcategorías no se mezclan con el inicio
   /// de tecnología: tienen su vitrina, su acceso en la franja y su página, con su descripción como aviso arriba.
-  isDepartment Boolean  @default(false)
-  products    Product[]
+  isDepartment  Boolean    @default(false)
+  /// G-79: orden manual en tienda, mega menú y árbol del panel (0 = automático por cantidad/nombre)
+  sortOrder     Int        @default(0)
+  /// G-79: rutas anteriores al fusionar categorías para redirigir con 308 sin romper SEO ni enlaces
+  previousSlugs String[]   @default([])
+  products      Product[]
 
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
+  @@index([parentId])
+  @@index([isDepartment, sortOrder])
   @@map("categories")
 }
 

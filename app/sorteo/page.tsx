@@ -123,8 +123,13 @@ export default async function SorteoPage({ searchParams }: { searchParams: Promi
           />
         )}
 
-        {/* G-80: Escenario En Vivo (anuncio del Live si está abierto, Sala de Espera al cerrar, Pantalla Completa para el equipo) */}
-        <EscenarioEnVivo inicial={enVivo} esAdmin={esAdmin} sorteoDibujo={sorteoDibujo} />
+        {/* G-80: Escenario En Vivo (Propuesta A aprobada: anuncio del Live, Sala de Espera y Pantalla Completa para equipo) */}
+        <EscenarioEnVivo
+          inicial={enVivo}
+          esAdmin={esAdmin}
+          sorteoDibujo={sorteoDibujo}
+          redes={{ tiktok: settings.tiktok, instagram: settings.instagram }}
+        />
 
         {/* G-80: una vez cerrado, quien entró con su cuenta sigue viendo sus códigos aquí para seguir el Live */}
         {cerrado && mis && mis.boletos.length > 0 && (

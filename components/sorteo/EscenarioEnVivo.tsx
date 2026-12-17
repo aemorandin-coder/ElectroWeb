@@ -1,25 +1,24 @@
 'use client';
 
 // G-80: Escenario En Vivo en /sorteo para transmitir por TikTok Live e Instagram Live sin abrir el panel administrativo.
-// - Público (abierto): franja limpia con fecha/hora del Live y plataformas (TikTok e Instagram).
-// - Público (cerrado, en espera): Sala de Espera con cuenta regresiva, contadores reales y actualización automática cada 5 s.
+// - Dirección visual aprobada (Propuesta A · Estudio Broadcast): Double-Bezel blanco + reloj protagonista azul de marca +
+//   logos oficiales a color de TikTok e Instagram + 3 pasos claros sin jerga ni píldoras rojas que aturdan.
 // - Solo equipo (esAdmin): Semáforo Pre-Sorteo (órdenes sin confirmar PAID, reseñas pendientes, avisos), selector rápido de
 //   hora del Live y Modo Pantalla Completa (ocultando todo lo administrativo) con Modo Ensayo y Sorteo Oficial en 4 actos.
-// - Kit de marca estricto: solo brand-500/600/700 y sus claros, blanco, ink, deal (EN VIVO sólido) y success-strong. Todas las
-//   píldoras llevan colores sólidos opacos, sin fondos translúcidos ni contenedores ámbar.
+// - Kit de marca estricto: solo brand-500/600/700 y sus claros, blanco, ink y success-strong. Píldoras siempre sólidas opacas.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { SiInstagram, SiTiktok } from 'react-icons/si';
 import {
   IconoAgrandar, IconoCalendario, IconoChat, IconoCheck, IconoCerrar, IconoClientes, IconoCupon, IconoDescargar,
-  IconoEnVivo, IconoOcultar, IconoOrdenes, IconoParlante, IconoPlay, IconoPremio, IconoReloj, IconoRepetir,
+  IconoEnVivo, IconoFlechaArribaDerecha, IconoOcultar, IconoOrdenes, IconoParlante, IconoPlay, IconoPremio, IconoRepetir,
   IconoVerificado,
 } from '@/components/iconos';
 import BoletoEpico from '@/components/sorteo/BoletoEpico';
+import { LogoInstagramColor, LogoTikTokColor } from '@/components/sorteo/LogosRedes';
 import { dibujoDelSorteo } from '@/components/sorteo/MisBoletos';
 import { FUNDIDO, diaLargo, nombreConLogo } from '@/components/sorteo/PremioSorteo';
 import Container from '@/components/ui/Container';
@@ -173,14 +172,32 @@ function tiempoRestante(objetivoMs: number, ahoraMs: number) {
   };
 }
 
+function diaConSemana(fecha: Date): string {
+  const txt = new Intl.DateTimeFormat('es-VE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'America/Caracas',
+  }).format(fecha);
+  return txt.charAt(0).toUpperCase() + txt.slice(1);
+}
+
+function urlSeguraRed(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const limpio = url.trim();
+  return /^https?:\/\//i.test(limpio) ? limpio : null;
+}
+
 export default function EscenarioEnVivo({
   inicial,
   esAdmin,
   sorteoDibujo,
+  redes = {},
 }: {
   inicial: DatosEnVivoPublicos;
   esAdmin: boolean;
   sorteoDibujo: MisBoletosPublicos['sorteo'];
+  redes?: { tiktok?: string | null; instagram?: string | null };
 }) {
   const router = useRouter();
   const [datos, setDatos] = useState<DatosEnVivoPublicos>(inicial);
@@ -603,6 +620,8 @@ export default function EscenarioEnVivo({
   );
 
   const fechaResultado = useMemo(() => new Date(datos.resultadoEl), [datos.resultadoEl]);
+  const fechaCierre = useMemo(() => new Date(datos.hasta), [datos.hasta]);
+  const fechaLiveLarga = useMemo(() => diaConSemana(fechaResultado), [fechaResultado]);
   const horaFormateada = horaLiveTexto(datos.horaLive);
   const instanteObjetivo = useMemo(() => instanteLive(fechaResultado, datos.horaLive).getTime(), [fechaResultado, datos.horaLive]);
   const falta = useMemo(
@@ -610,6 +629,12 @@ export default function EscenarioEnVivo({
     [instanteObjetivo, ahora],
   );
   const { nombre: nombrePremio } = partesDelPremio(datos.premio);
+  const premioCortoTitulo = useMemo(() => {
+    const limpio = nombrePremio.replace(/\bSony\b/gi, '').replace(/\s+/g, ' ').trim();
+    return limpio || datos.nombreCorto || 'premio';
+  }, [nombrePremio, datos.nombreCorto]);
+  const urlTikTok = urlSeguraRed(redes.tiktok);
+  const urlInstagram = urlSeguraRed(redes.instagram);
 
   // Datos para dibujar el Boleto Épico del ganador dentro del Escenario En Vivo
   const boletoGanadorParaDibujo = useMemo<{ boleto: BoletoParaDibujar; sorteo: ReturnType<typeof dibujoDelSorteo> } | null>(() => {
@@ -763,148 +788,158 @@ export default function EscenarioEnVivo({
             </section>
           )}
 
-          {/* Vista pública cuando está ABIERTO: franja limpia anunciando el Live */}
+          {/* Vista pública cuando está ABIERTO: Propuesta A compacta (Double-Bezel blanco + logos oficiales a color) */}
           {datos.estado === 'abierto' && (
             <section
               aria-label="Transmisión en vivo del sorteo"
-              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white p-4 sm:px-6 sm:py-5"
+              className="rounded-[1.65rem] border border-brand-200 bg-brand-100 p-1.5 shadow-sm"
             >
-              <div className="min-w-0 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-deal px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
-                    <span className="h-2 w-2 rounded-full bg-white" aria-hidden="true" />
-                    Sorteo en vivo
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
-                    <IconoCupon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span className="tabular-nums">{datos.totalBoletos}</span> {datos.totalBoletos === 1 ? 'boleto' : 'boletos'} en juego
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-5 rounded-[1.25rem] bg-white px-5 py-5 sm:px-7 sm:py-6">
+                <div className="min-w-0 max-w-xl space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-700 px-3.5 py-1.5 text-xs font-bold text-white">
+                      <IconoCalendario className="h-3.5 w-3.5" aria-hidden="true" />
+                      {fechaLiveLarga}{horaFormateada ? ` · ${horaFormateada} VE` : ''}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white">
+                      <IconoCupon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="tabular-nums">{datos.totalBoletos}</span> {datos.totalBoletos === 1 ? 'boleto' : 'boletos'} en juego
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-bold leading-snug tracking-tight text-ink sm:text-2xl">
+                    Elegimos al ganador en vivo por TikTok e Instagram
+                  </h2>
+                  <p className="text-sm leading-relaxed text-ink-soft">
+                    Aún tienes chance hasta el <strong className="font-semibold text-ink">{diaLargo(fechaCierre)}</strong> a medianoche. El boleto ganador sale en cámara y aparece aquí al instante.
+                  </p>
                 </div>
-                <p className="text-base font-bold text-ink sm:text-lg">
-                  {diaLargo(fechaResultado)}
-                  {horaFormateada ? ` · ${horaFormateada} (hora VE)` : ''}
-                </p>
-                <p className="text-sm text-ink-soft">
-                  Escogeremos al ganador al azar en transmisión abierta y el resultado aparecerá aquí al instante.
-                </p>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="inline-flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-white">
-                    <SiTiktok className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="text-sm font-semibold text-ink">TikTok Live</span>
-                </div>
-                <div className="inline-flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-700 text-white">
-                    <SiInstagram className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="text-sm font-semibold text-ink">Instagram Live</span>
+                <div className="grid w-full gap-2.5 sm:w-auto sm:grid-cols-2">
+                  <TarjetaRed
+                    plataforma="tiktok"
+                    href={urlTikTok}
+                    subtitulo={horaFormateada ? `En vivo · ${horaFormateada}` : 'Transmisión oficial'}
+                    chica
+                  />
+                  <TarjetaRed
+                    plataforma="instagram"
+                    href={urlInstagram}
+                    subtitulo={horaFormateada ? `En vivo · ${horaFormateada}` : 'Transmisión oficial'}
+                    chica
+                  />
                 </div>
               </div>
             </section>
           )}
 
-          {/* Vista pública cuando YA CERRÓ (EN ESPERA): Sala de Espera del Sorteo En Vivo */}
+          {/* Vista pública cuando YA CERRÓ (EN ESPERA): Propuesta A · Estudio Broadcast (Double-Bezel Blanco + Reloj Protagonista Azul) */}
           {datos.estado === 'espera' && (
             <section
               aria-labelledby="sala-espera-titulo"
-              className="overflow-hidden rounded-3xl bg-brand-700 p-6 text-white sm:p-8 lg:p-10"
+              className="rounded-[1.75rem] border border-brand-200 bg-brand-100 p-1.5 shadow-sm"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-2 rounded-full bg-deal px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
-                  <span className="h-2 w-2 rounded-full bg-white" aria-hidden="true" />
-                  {falta?.terminado ? 'Sorteo en vivo ahora' : 'Sala de espera en vivo'}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-500 px-3.5 py-1.5 text-xs font-semibold text-white">
-                  <IconoVerificado className="h-4 w-4" aria-hidden="true" /> Azar criptográfico verificado
-                </span>
-              </div>
-
-              <div className="mt-6 grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
-                <div className="min-w-0">
-                  <h2 id="sala-espera-titulo" className="text-2xl font-bold leading-tight sm:text-3xl lg:text-4xl">
-                    ¡Participaciones cerradas! Muy pronto conocemos al ganador
-                  </h2>
-                  <p className="mt-2.5 max-w-prose text-sm leading-relaxed text-brand-100 sm:text-base">
-                    Transmitiremos el sorteo en vivo el <strong className="font-semibold text-white">{diaLargo(fechaResultado)}</strong>
-                    {horaFormateada ? <> a las <strong className="font-semibold text-white">{horaFormateada}</strong> (hora VE)</> : null}.
-                    Mantén esta página abierta: el boleto ganador aparecerá aquí al instante.
-                  </p>
-
-                  {/* Contadores públicos */}
-                  <div className="mt-5 flex flex-wrap gap-3">
-                    <div className="flex items-center gap-2.5 rounded-2xl bg-white px-4 py-2.5 text-brand-700">
-                      <IconoCupon className="h-5 w-5 shrink-0 text-brand-500" aria-hidden="true" />
-                      <div>
-                        <p className="text-xl font-bold leading-none tabular-nums">{datos.totalBoletos}</p>
-                        <p className="mt-0.5 text-xs font-semibold text-ink-soft">Boletos en tómbola</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2.5 rounded-2xl bg-white px-4 py-2.5 text-brand-700">
-                      <IconoClientes className="h-5 w-5 shrink-0 text-brand-500" aria-hidden="true" />
-                      <div>
-                        <p className="text-xl font-bold leading-none tabular-nums">{datos.totalParticipantes}</p>
-                        <p className="mt-0.5 text-xs font-semibold text-ink-soft">Participantes</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Cuenta regresiva */}
-                <div className="w-full lg:w-auto">
-                  {falta?.terminado ? (
-                    <div className="rounded-2xl bg-white p-5 text-center text-brand-700 sm:min-w-72">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-deal px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
-                        <span className="h-2 w-2 rounded-full bg-white" aria-hidden="true" /> En vivo
-                      </span>
-                      <p className="mt-3 text-lg font-bold text-ink">Esperando el giro oficial</p>
-                      <p className="mt-1 text-xs text-ink-soft">Esta pantalla se actualiza sola apenas salga el ganador.</p>
-                    </div>
-                  ) : (
+              <div className="overflow-hidden rounded-[1.35rem] bg-white">
+                <div className="grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.92fr)]">
+                  {/* Columna izquierda blanca: promesa clara + accesos con logos oficiales a color */}
+                  <div className="flex flex-col justify-between gap-6 p-5 sm:p-8 lg:p-9">
                     <div>
-                      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-200">
-                        <IconoReloj className="h-4 w-4" aria-hidden="true" /> Falta para el Live
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-700 px-3.5 py-1.5 text-xs font-bold text-white">
+                          <IconoEnVivo className="h-3.5 w-3.5" aria-hidden="true" />
+                          {fechaLiveLarga}{horaFormateada ? ` · ${horaFormateada} VE` : ''}
+                        </span>
+                      </div>
+                      <h2
+                        id="sala-espera-titulo"
+                        className="mt-4 text-2xl font-bold leading-[1.08] tracking-tight text-ink sm:text-4xl"
+                      >
+                        Esta {premioCortoTitulo} se sortea <span className="text-brand-500">en vivo</span>
+                      </h2>
+                      <p className="mt-3 max-w-[50ch] text-sm leading-relaxed text-ink-soft sm:text-base">
+                        Giramos todos los boletos reales en cámara, sin ruletas externas. Si sale tu código, queda publicado aquí al instante y te escribimos al correo.
                       </p>
-                      <div className="grid grid-cols-4 gap-2 sm:gap-3">
-                        <BloqueTiempo valor={falta ? falta.dias : null} etiqueta="Días" />
-                        <BloqueTiempo valor={falta ? falta.horas : null} etiqueta="Horas" />
-                        <BloqueTiempo valor={falta ? falta.minutos : null} etiqueta="Min" />
-                        <BloqueTiempo valor={falta ? falta.segundos : null} etiqueta="Seg" />
+                    </div>
+
+                    <div>
+                      <p className="mb-2.5 text-xs font-bold uppercase tracking-wider text-muted">
+                        Conéctate gratis a la transmisión
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <TarjetaRed
+                          plataforma="tiktok"
+                          href={urlTikTok}
+                          subtitulo={horaFormateada ? `Ver en vivo · ${horaFormateada}` : 'Ver en vivo'}
+                        />
+                        <TarjetaRed
+                          plataforma="instagram"
+                          href={urlInstagram}
+                          subtitulo={horaFormateada ? `Ver en vivo · ${horaFormateada}` : 'Ver en vivo'}
+                        />
                       </div>
                     </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Pie con canales del Live y acceso directo a Pantalla Completa para admin */}
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-brand-600 pt-5">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="inline-flex items-center gap-2.5 rounded-xl bg-white px-3.5 py-2 text-ink">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink text-white">
-                      <SiTiktok className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                    <span className="text-sm font-bold">TikTok Live</span>
                   </div>
-                  <div className="inline-flex items-center gap-2.5 rounded-xl bg-white px-3.5 py-2 text-ink">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-700 text-white">
-                      <SiInstagram className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                    <span className="text-sm font-bold">Instagram Live</span>
+
+                  {/* Columna derecha azul de marca: reloj protagonista + contadores */}
+                  <div className="flex flex-col justify-between gap-6 bg-brand-700 p-5 text-white sm:p-8">
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-200">
+                          {falta?.terminado ? 'Transmisión en curso' : 'Cuenta regresiva al Live'}
+                        </p>
+                        <span className="inline-flex items-center rounded-full bg-brand-500 px-3 py-1 text-xs font-semibold text-white">
+                          Hora Venezuela
+                        </span>
+                      </div>
+
+                      {falta?.terminado ? (
+                        <div className="mt-4 rounded-2xl bg-white p-5 text-center text-brand-700 shadow-sm">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-700 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
+                            <IconoEnVivo className="h-3.5 w-3.5" aria-hidden="true" /> En transmisión
+                          </span>
+                          <p className="mt-3 text-lg font-bold text-ink">Esperando el giro oficial</p>
+                          <p className="mt-1 text-xs text-ink-soft">Esta página se actualiza sola apenas salga el boleto ganador.</p>
+                        </div>
+                      ) : (
+                        <div className="mt-4 grid grid-cols-4 gap-2">
+                          <BloqueTiempo valor={falta ? falta.dias : null} etiqueta="Días" />
+                          <BloqueTiempo valor={falta ? falta.horas : null} etiqueta="Horas" />
+                          <BloqueTiempo valor={falta ? falta.minutos : null} etiqueta="Min" />
+                          <BloqueTiempo valor={falta ? falta.segundos : null} etiqueta="Seg" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 border-t border-brand-600 pt-5">
+                      <div className="rounded-2xl bg-brand-600 px-4 py-3">
+                        <p className="text-2xl font-bold leading-none text-white tabular-nums">{datos.totalBoletos}</p>
+                        <p className="mt-1 text-xs text-brand-200">Boletos en la tómbola</p>
+                      </div>
+                      <div className="rounded-2xl bg-brand-600 px-4 py-3">
+                        <p className="text-2xl font-bold leading-none text-white tabular-nums">{datos.totalParticipantes}</p>
+                        <p className="mt-1 text-xs text-brand-200">Participantes activos</p>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {esAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => abrirPantallaCompleta(false)}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-brand-700 transition-transform hover:scale-[1.01] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
-                  >
-                    <IconoAgrandar className="h-4 w-4" aria-hidden="true" />
-                    Abrir Modo Pantalla Completa
-                  </button>
-                )}
+                {/* Franja inferior: 3 pasos simples con números blancos centrados */}
+                <ol className="grid divide-y divide-brand-200 border-t border-line bg-brand-50 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+                  <PasoLive
+                    numero="1"
+                    titulo="Ten tus boletos a la mano"
+                    detalle="Revisa tus códigos aquí abajo antes de empezar."
+                  />
+                  <PasoLive
+                    numero="2"
+                    titulo={horaFormateada ? `Entra al Live a las ${horaFormateada}` : 'Entra al Live oficial'}
+                    detalle="Transmitimos al mismo tiempo por TikTok e Instagram."
+                  />
+                  <PasoLive
+                    numero="3"
+                    titulo="Ganador al instante"
+                    detalle="Sale en cámara, aparece en esta página y recibe su correo."
+                  />
+                </ol>
               </div>
             </section>
           )}
@@ -926,7 +961,7 @@ export default function EscenarioEnVivo({
             className="pointer-events-none fixed inset-0 z-20 h-full w-full"
           />
 
-          {/* Barra superior limpia para cámara */}
+          {/* Barra superior limpia para cámara (sin píldoras rojas que aturdan) */}
           <header className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-brand-600 px-4 py-3 sm:px-8 sm:py-4">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-brand text-base tracking-wide text-white sm:text-xl">ELECTRO SHOP</span>
@@ -935,9 +970,9 @@ export default function EscenarioEnVivo({
                   Simulacro de prueba
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-deal px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
-                  <span className="h-2 w-2 rounded-full bg-white" aria-hidden="true" />
-                  En vivo
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-500 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
+                  <IconoEnVivo className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sorteo en vivo
                 </span>
               )}
             </div>
@@ -981,16 +1016,12 @@ export default function EscenarioEnVivo({
                     </p>
 
                     <div className="mt-5 flex flex-wrap justify-center gap-2.5 lg:justify-start">
-                      <span className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-ink">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-ink text-white">
-                          <SiTiktok className="h-3.5 w-3.5" aria-hidden="true" />
-                        </span>
+                      <span className="inline-flex items-center gap-2.5 rounded-xl bg-white py-1.5 pl-1.5 pr-3.5 text-sm font-bold text-ink">
+                        <LogoTikTokColor chico />
                         TikTok Live
                       </span>
-                      <span className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-ink">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-700 text-white">
-                          <SiInstagram className="h-3.5 w-3.5" aria-hidden="true" />
-                        </span>
+                      <span className="inline-flex items-center gap-2.5 rounded-xl bg-white py-1.5 pl-1.5 pr-3.5 text-sm font-bold text-ink">
+                        <LogoInstagramColor chico />
                         Instagram Live
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-3.5 py-2 text-sm font-semibold text-white">
@@ -1025,11 +1056,7 @@ export default function EscenarioEnVivo({
               {/* ACTO 2: CUENTA REGRESIVA 3 · 2 · 1 */}
               {fase === 'conteo' && (
                 <div className="flex flex-col items-center justify-center py-8 text-center">
-                  <span
-                    className={`inline-flex items-center rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-white ${
-                      esSimulacroActivo ? 'bg-brand-500' : 'bg-deal'
-                    }`}
-                  >
+                  <span className="inline-flex items-center rounded-full bg-brand-500 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-white">
                     {esSimulacroActivo ? 'Ensayo de prueba' : 'Sorteo oficial'}
                   </span>
                   <div
@@ -1048,12 +1075,8 @@ export default function EscenarioEnVivo({
               {fase === 'girando' && (
                 <div className="mx-auto max-w-xl text-center">
                   <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1 text-xs font-bold uppercase tracking-wider text-white ${
-                        esSimulacroActivo ? 'bg-brand-500' : 'bg-deal'
-                      }`}
-                    >
-                      <span className="h-2 w-2 rounded-full bg-white" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-500 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
+                      <IconoEnVivo className="h-3.5 w-3.5" aria-hidden="true" />
                       {esSimulacroActivo ? 'Giro de ensayo' : 'Escogiendo ganador al azar'}
                     </span>
                   </div>
@@ -1285,12 +1308,71 @@ export default function EscenarioEnVivo({
 
 function BloqueTiempo({ valor, etiqueta }: { valor: number | null; etiqueta: string }) {
   return (
-    <div className="rounded-2xl bg-white px-3 py-3 text-center text-brand-700 shadow-sm sm:px-4">
-      <span className="block text-2xl font-bold leading-none tabular-nums sm:text-3xl">
+    <div className="rounded-2xl bg-white px-2 py-3.5 text-center text-brand-700 shadow-sm sm:px-3">
+      <span className="block text-2xl font-bold leading-none tracking-tight tabular-nums sm:text-3xl">
         {valor === null ? '--' : String(valor).padStart(2, '0')}
       </span>
-      <span className="mt-1 block text-xs font-semibold text-ink-soft">{etiqueta}</span>
+      <span className="mt-1.5 block text-xs font-bold uppercase tracking-wider text-muted">{etiqueta}</span>
     </div>
+  );
+}
+
+function TarjetaRed({
+  plataforma,
+  href,
+  subtitulo,
+  chica = false,
+}: {
+  plataforma: 'tiktok' | 'instagram';
+  href: string | null;
+  subtitulo: string;
+  chica?: boolean;
+}) {
+  const titulo = plataforma === 'tiktok' ? 'TikTok Live' : 'Instagram Live';
+  const contenido = (
+    <>
+      <span className="flex min-w-0 items-center gap-3">
+        {plataforma === 'tiktok' ? <LogoTikTokColor chico={chica} /> : <LogoInstagramColor chico={chica} />}
+        <span className="min-w-0 text-left">
+          <span className="block truncate text-sm font-bold leading-tight text-ink">{titulo}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted">{subtitulo}</span>
+        </span>
+      </span>
+      {href && (
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:bg-brand-500 group-hover:text-white motion-reduce:transition-none">
+          <IconoFlechaArribaDerecha className="h-4 w-4" aria-hidden="true" />
+        </span>
+      )}
+    </>
+  );
+
+  const clases = `group flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-line-strong bg-surface px-3.5 py-2.5 text-ink transition-all duration-200 motion-reduce:transition-none ${
+    href
+      ? 'hover:border-brand-400 hover:bg-white hover:shadow-sm active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
+      : ''
+  }`;
+
+  if (href) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={clases}>
+        {contenido}
+      </a>
+    );
+  }
+  return <div className={clases}>{contenido}</div>;
+}
+
+function PasoLive({ numero, titulo, detalle }: { numero: string; titulo: string; detalle: string }) {
+  return (
+    <li className="flex items-start gap-3 px-5 py-4 sm:px-6">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-sm font-bold text-white tabular-nums">
+        {numero}
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-bold leading-snug text-ink">{titulo}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-ink-soft">{detalle}</p>
+      </div>
+    </li>
   );
 }
 

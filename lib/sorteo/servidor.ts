@@ -462,6 +462,25 @@ export interface ActaCongelada {
   boletos: BoletoCongelado[];
 }
 
+/** G-80b: cuenta participantes únicos que sí tienen al menos 1 boleto en la tómbola (excluye quienes invitaron 1 amigo sin completar el par) */
+export function contarParticipantesConBoleto(boletos: ReadonlyArray<{ userId: string }>): number {
+  return new Set(boletos.map((b) => b.userId)).size;
+}
+
+function boletosDeActaCongelada(actaLista: Prisma.JsonValue | null | undefined): ReadonlyArray<{ userId: string }> | null {
+  if (!actaLista || typeof actaLista !== 'object' || Array.isArray(actaLista)) return null;
+  const boletos = (actaLista as Record<string, unknown>).boletos;
+  if (!Array.isArray(boletos)) return null;
+  const lista: Array<{ userId: string }> = [];
+  for (const item of boletos) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const userId = (item as Record<string, unknown>).userId;
+    if (typeof userId !== 'string' || !userId) return null;
+    lista.push({ userId });
+  }
+  return lista;
+}
+
 export interface EstadoPrevioSorteo {
   ordenesPendientes: number;
   resenasPendientes: number;
@@ -501,7 +520,7 @@ export async function estadoPrevioAlSorteo(sorteo: Sorteo): Promise<EstadoPrevio
     resenasPendientes,
     participantesConAviso: resumen.participantes.filter((p) => Boolean(p.aviso)).length,
     totalBoletos: resumen.boletos.length,
-    totalParticipantes: resumen.participantes.length,
+    totalParticipantes: contarParticipantesConBoleto(resumen.boletos),
     cerrado: new Date() > sorteo.hasta,
     sorteado: Boolean(sorteo.sorteadoAt),
     horaLive: sorteo.horaLive ?? '',
@@ -546,6 +565,7 @@ export async function datosEnVivoPublicos(sorteo: Sorteo): Promise<DatosEnVivoPu
   const estado: DatosEnVivoPublicos['estado'] = sorteo.sorteadoAt ? 'sorteado' : cerrado ? 'espera' : 'abierto';
   const imagen = sorteo.imagen && sorteo.imagen.startsWith('/') && !sorteo.imagen.startsWith('//') ? sorteo.imagen : null;
   const resumen = await resumenDelSorteo(sorteo);
+  const boletosCongelados = sorteo.sorteadoAt ? boletosDeActaCongelada(sorteo.actaLista) : null;
 
   // Mezcla determinista por código para poblar la tómbola visual sin exponer orden de compra ni datos privados
   const muestraBoletos: BoletoMuestraEnVivo[] = [...resumen.boletos]
@@ -565,7 +585,7 @@ export async function datosEnVivoPublicos(sorteo: Sorteo): Promise<DatosEnVivoPu
     resultadoEl: sorteo.resultadoEl.toISOString(),
     horaLive: sorteo.horaLive?.trim() || null,
     totalBoletos: sorteo.boletosAlSortear ?? resumen.boletos.length,
-    totalParticipantes: resumen.participantes.length,
+    totalParticipantes: contarParticipantesConBoleto(boletosCongelados ?? resumen.boletos),
     muestraBoletos,
     ganador: sorteo.sorteadoAt && sorteo.ganadorEmail
       ? {

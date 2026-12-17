@@ -10,6 +10,11 @@ Cada versión que se sube a producción tiene su número, su etiqueta de git (`v
 - Un bloque de deploy = una versión. `package.json`, esta lista y la etiqueta se actualizan en el mismo commit que arma el bloque. En el servidor, `git describe --tags` dice cuál está corriendo.
 - **Por módulo (desde C-168):** cada módulo del panel lleva su propia versión en `lib/modulos.ts`, con la misma regla. Cada tarea que toca archivos de un módulo le sube la versión (`npm run check:modulos` falla si no), y esta lista agrupa los cambios por módulo (`### Productos 1.1.0 (C-169)`). La página Administración → Versiones los muestra.
 
+## [1.0.0-rc.129] - 2026-12-17
+**Conteo exacto de participantes con boleto en el sorteo y cierre de historial `rc.128` (`G-80b`):** garantiza que el contador de participantes mostrado en el Escenario En Vivo, el Semáforo Pre-Sorteo y el tablero refleje solo personas únicas con al menos 1 boleto en la tómbola (`totalParticipantes <= totalBoletos`). Sin cambios de base de datos, variables de entorno ni crons.
+### Marketing 1.32.1 (G-80b)
+- **Conteo único de participantes con boleto (`lib/sorteo/servidor.ts`, `app/api/admin/sorteo/route.ts`):** agrega `contarParticipantesConBoleto()` y lo aplica en `datosEnVivoPublicos()` (respetando el acta congelada `actaLista` tras el sorteo), `estadoPrevioAlSorteo()` y `numeros.participantes` del panel, manteniendo intacta la tabla completa `participantes` en Admin para revisar invitaciones incompletas y avisos.
+
 ## [1.0.0-rc.128] - 2026-12-17
 **Escenario En Vivo en `/sorteo`, Semáforo Pre-Sorteo, Acta verificable SHA-256 y Reel cuenta regresiva (`G-80`):** traslada la experiencia del sorteo en vivo directamente a la página pública `/sorteo` (Propuesta A · Estudio Broadcast aprobada en maquetas) para transmitir por TikTok Live e Instagram Live sin abrir el panel administrativo en cámara.
 - **Cambio de base aditivo:** columnas opcionales `horaLive` (`String?`) y `actaLista` (`Json?`) en `sorteos`. Sin `DROP`, sin `ALTER ... TYPE`, sin variables de entorno nuevas ni crons nuevos.

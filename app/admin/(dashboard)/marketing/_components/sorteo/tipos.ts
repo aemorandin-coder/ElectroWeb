@@ -7,7 +7,7 @@ export interface Formulario {
   titulo: string; premio: string; imagen: string; costoPremioUSD: string; compraMinimaUSD: string; topeInvitar: string;
   /** C-297: los boletos de la compra mínima, la escala (cada tanto, tantos; '0' apagada) y los de cada reseña ('0': no dan) */
   boletosPorCompra: string; escalaUSD: string; boletosPorEscala: string; boletosPorResena: string;
-  desde: string; hasta: string; resultadoEl: string; activo: boolean;
+  desde: string; hasta: string; resultadoEl: string; horaLive: string; activo: boolean;
   /** C-253: lo que trae el premio, el sello del banner y el nombre corto de la bandera del inicio */
   incluye: CosaQueTrae[]; lema: string; nombreCorto: string;
 }
@@ -18,6 +18,8 @@ export interface SorteoPanel extends Omit<Formulario, 'costoPremioUSD' | 'compra
   sorteadoAt: string | null; ganadorEmail: string | null; ganadorDetalle: string | null; boletosAlSortear: number | null; huellaLista: string | null;
   /** C-263: el código del boleto que ganó ("F3E-XEP"), el mismo que ve el cliente en su boleto */
   ganadorCodigo: string | null;
+  /** G-80: indica si el sorteo tiene el acta congelada guardada en BD */
+  tieneActa?: boolean;
   /** C-254: la entrega que sale en la tienda con el permiso de la persona (vacía hasta publicarla) */
   entrega: EntregaPanel;
 }
@@ -66,7 +68,7 @@ export function numero(valor: string): number | null {
 // El que pidió Andrés el 13/11 (C-212): lo que se propone para el primero
 export const PROPUESTO = (): Formulario => ({
   titulo: 'Sorteo de Navidad', premio: 'PlayStation 4 reacondicionada con 1 control y 1 TB', imagen: '', costoPremioUSD: '220',
-  compraMinimaUSD: '5', topeInvitar: '3', desde: hoy(), hasta: '2026-12-18', resultadoEl: '2026-12-20', activo: false,
+  compraMinimaUSD: '5', topeInvitar: '3', desde: hoy(), hasta: '2026-12-18', resultadoEl: '2026-12-20', horaLive: '19:30', activo: false,
   // C-297 (Andrés, 18/11): $5 → 2, cada $50 → 5, cada reseña → 1
   boletosPorCompra: '2', escalaUSD: '50', boletosPorEscala: '5', boletosPorResena: '1',
   incluye: [], lema: '', nombreCorto: '',
@@ -74,7 +76,7 @@ export const PROPUESTO = (): Formulario => ({
 
 export const formularioDe = (s: SorteoPanel): Formulario => ({
   titulo: s.titulo, premio: s.premio, imagen: s.imagen, costoPremioUSD: String(s.costoPremioUSD), compraMinimaUSD: String(s.compraMinimaUSD),
-  topeInvitar: String(s.topeInvitar), desde: s.desde, hasta: s.hasta, resultadoEl: s.resultadoEl, activo: s.activo,
+  topeInvitar: String(s.topeInvitar), desde: s.desde, hasta: s.hasta, resultadoEl: s.resultadoEl, horaLive: s.horaLive ?? '', activo: s.activo,
   boletosPorCompra: String(s.boletosPorCompra), escalaUSD: String(s.escalaUSD), boletosPorEscala: String(s.boletosPorEscala), boletosPorResena: String(s.boletosPorResena),
   incluye: s.incluye.map((c) => ({ ...c })), lema: s.lema, nombreCorto: s.nombreCorto,
 });
@@ -131,6 +133,7 @@ export function problemaDe(paso: number, f: Formulario): string | null {
     if (!esDia(f.desde) || !esDia(f.hasta) || !esDia(f.resultadoEl)) return 'Elige las tres fechas.';
     if (f.hasta < f.desde) return 'La última compra no puede ser antes de que empiece.';
     if (f.resultadoEl < f.hasta) return 'El resultado va el día de la última compra o después.';
+    if (f.horaLive.trim() && !/^([01]\d|2[0-3]):[0-5]\d$/.test(f.horaLive.trim())) return 'Escribe una hora válida para el Live.';
     return null;
   }
   return null;
@@ -139,5 +142,5 @@ export function problemaDe(paso: number, f: Formulario): string | null {
 /** El paso donde está cada campo, para llevar ahí al que tiene un error del servidor */
 export const PASO_DE: Record<string, number> = {
   titulo: 0, premio: 0, imagen: 0, costoPremioUSD: 0, incluye: 1, lema: 1, nombreCorto: 1,
-  compraMinimaUSD: 2, boletosPorCompra: 2, escalaUSD: 2, boletosPorEscala: 2, boletosPorResena: 3, topeInvitar: 3, desde: 4, hasta: 4, resultadoEl: 4,
+  compraMinimaUSD: 2, boletosPorCompra: 2, escalaUSD: 2, boletosPorEscala: 2, boletosPorResena: 3, topeInvitar: 3, desde: 4, hasta: 4, resultadoEl: 4, horaLive: 4,
 };

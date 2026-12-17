@@ -59,7 +59,9 @@ function esApiPublica(pathname: string): boolean {
     pathname === '/api/realtime' ||
     // S-16: las reseñas de un trabajo de /servicios (página pública). El GET solo devuelve calificación, comentario y nombre
     // corto; el POST exige sesión dentro del handler y responde 401 en JSON
-    pathname === '/api/service-reviews'
+    pathname === '/api/service-reviews' ||
+    // G-80: estado público del sorteo en vivo en /sorteo (lista blanca estricta, sin correos completos ni datos internos)
+    pathname === '/api/sorteo/en-vivo'
   );
 }
 

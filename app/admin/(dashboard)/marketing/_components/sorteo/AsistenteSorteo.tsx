@@ -26,6 +26,7 @@ import ProductPicker from '@/app/admin/(dashboard)/studio/_components/ProductPic
 import { adminCard, adminError, adminHint, adminInput, adminLabel, adminPrimaryButton, adminSecondaryButton, adminSpinner } from '@/lib/admin-ui';
 import { formatUSD } from '@/lib/currency';
 import { boletosPorMonto } from '@/lib/sorteo/escala';
+import { horaLiveTexto } from '@/lib/sorteo/esquema';
 import {
   diaMes, diasEntre, esDia, fechaCorta, numero, PASO_DE, problemaDe, type Formulario, type SorteoPanel,
 } from './tipos';
@@ -63,6 +64,7 @@ const CAMPOS: { k: keyof Formulario; nombre: string; ver: (f: Formulario) => str
   { k: 'desde', nombre: 'Empieza', ver: (f) => fechaCorta(f.desde) },
   { k: 'hasta', nombre: 'Última compra', ver: (f) => fechaCorta(f.hasta) },
   { k: 'resultadoEl', nombre: 'Resultado', ver: (f) => fechaCorta(f.resultadoEl) },
+  { k: 'horaLive', nombre: 'Hora del Live', ver: (f) => horaLiveTexto(f.horaLive) ?? 'sin hora' },
 ];
 const CUENTAN_BOLETOS: (keyof Formulario)[] = ['desde', 'hasta', 'compraMinimaUSD', 'topeInvitar', 'boletosPorCompra', 'escalaUSD', 'boletosPorEscala', 'boletosPorResena'];
 
@@ -139,7 +141,7 @@ export default function AsistenteSorteo({ modo, inicial, actual, pasoInicial = 0
     lema: form.lema.trim(), nombreCorto: form.nombreCorto.trim(),
     costoPremioUSD: numero(form.costoPremioUSD), compraMinimaUSD: numero(form.compraMinimaUSD), topeInvitar: numero(form.topeInvitar),
     boletosPorCompra: numero(form.boletosPorCompra), escalaUSD: conEscala ? escala : 0, boletosPorEscala: conEscala ? porEscala : 0, boletosPorResena: porResena,
-    desde: form.desde, hasta: form.hasta, resultadoEl: form.resultadoEl,
+    desde: form.desde, hasta: form.hasta, resultadoEl: form.resultadoEl, horaLive: form.horaLive.trim(),
     activo: modo === 'nuevo' ? publicar : form.activo,
     nuevo: modo === 'nuevo',
   });
@@ -430,7 +432,7 @@ export default function AsistenteSorteo({ modo, inicial, actual, pasoInicial = 0
             )}
 
             {paso === 4 && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <ol className="grid gap-4 lg:grid-cols-[auto_minmax(4rem,1fr)_auto_minmax(4rem,1fr)_auto] lg:items-start lg:gap-0">
                   <Hito icono={IconoInterruptorEncendido} etiqueta="Empieza" id="sorteo-desde" valor={form.desde} onCambiar={(v) => set('desde', v)} error={errores.desde} />
                   <Tramo texto={dias !== null && dias > 0 ? `${dias} ${dias === 1 ? 'día' : 'días'} para participar` : ''} fuerte />
@@ -438,6 +440,21 @@ export default function AsistenteSorteo({ modo, inicial, actual, pasoInicial = 0
                   <Tramo texto={alResultado === null || alResultado < 0 ? '' : alResultado === 0 ? 'el mismo día' : `${alResultado} ${alResultado === 1 ? 'día' : 'días'}`} />
                   <Hito icono={IconoPremio} etiqueta="Resultado" id="sorteo-resultado" valor={form.resultadoEl} onCambiar={(v) => set('resultadoEl', v)} error={errores.resultadoEl} fuerte />
                 </ol>
+                <Campo
+                  etiqueta="Hora del sorteo en vivo (opcional)"
+                  id="sorteo-hora-live"
+                  error={errores.horaLive}
+                  ayuda="Hora de Venezuela para la transmisión en TikTok Live e Instagram Live. Se muestra en /sorteo y activa la cuenta regresiva."
+                  pista={form.horaLive ? `En la tienda se verá como ${horaLiveTexto(form.horaLive) ?? form.horaLive} (hora VE).` : 'Si la dejas vacía, no aparece la hora en la tienda.'}
+                >
+                  <input
+                    id="sorteo-hora-live"
+                    type="time"
+                    value={form.horaLive}
+                    onChange={(e) => set('horaLive', e.target.value)}
+                    className={`${adminInput(Boolean(errores.horaLive))} max-w-[11rem]`}
+                  />
+                </Campo>
                 <p className="flex items-center gap-1 text-xs text-muted">
                   Días de Venezuela, completos.
                   <Ayuda>Una compra pagada el día de la última compra, hasta las 11:59 p. m., cuenta. El resultado se puede dar el mismo día del cierre o después.</Ayuda>
@@ -452,7 +469,7 @@ export default function AsistenteSorteo({ modo, inicial, actual, pasoInicial = 0
                   <Resumen icono={IconoPaquete} titulo={form.incluye.length ? form.incluye.map((c) => c.texto.trim()).join(' · ') : 'Sin "Lo que trae"'} detalle={[form.lema.trim() && `Sello: ${form.lema.trim()}`, form.nombreCorto.trim() && `En el inicio: ${form.nombreCorto.trim()}`].filter(Boolean).join(' · ')} onCambiar={() => ir(1)} />
                   <Resumen icono={IconoBolsa} titulo={`Compra de ${montoCorto(minimo)} o más: ${porCompra} ${porCompra === 1 ? 'boleto' : 'boletos'}`} detalle={conEscala ? `Y cada ${montoCorto(escala)} de la compra, ${porEscala}` : 'Sin escala'} onCambiar={() => ir(2)} />
                   <Resumen icono={IconoClientes} titulo={`${resenas ? `Cada reseña: ${porResena}` : 'Sin reseñas'} · ${invitar ? '2 amigos = 1 boleto' : 'sin invitar'}`} detalle={invitar ? `Hasta ${tope} ${tope === 1 ? 'boleto' : 'boletos'} por invitar` : 'Sin boletos por invitar'} onCambiar={() => ir(3)} />
-                  <Resumen icono={IconoCalendario} titulo={`Del ${diaMes(form.desde)} al ${diaMes(form.hasta)} · resultado el ${diaMes(form.resultadoEl)}`} detalle={dias ? `${dias} ${dias === 1 ? 'día' : 'días'} para participar` : ''} onCambiar={() => ir(4)} />
+                  <Resumen icono={IconoCalendario} titulo={`Del ${diaMes(form.desde)} al ${diaMes(form.hasta)} · resultado el ${diaMes(form.resultadoEl)}${horaLiveTexto(form.horaLive) ? ` · ${horaLiveTexto(form.horaLive)}` : ''}`} detalle={dias ? `${dias} ${dias === 1 ? 'día' : 'días'} para participar` : ''} onCambiar={() => ir(4)} />
                 </ul>
 
                 {modo === 'nuevo' ? (

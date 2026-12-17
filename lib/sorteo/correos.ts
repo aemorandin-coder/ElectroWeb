@@ -179,9 +179,11 @@ export async function enviarRecordatorio(sorteo: Sorteo, participantes: Array<{ 
 /**
  * Después de sortear: el correo al ganador (antes se le escribía a mano) y el resultado a los demás participantes, con el
  * correo del ganador tapado. Se llama una sola vez, desde la ruta de sortear, después de responder.
+ * G-80: `demoraMs` permite esperar a que termine la animación del Escenario En Vivo (máx. 20 s) antes de mandar correos.
  */
-export async function avisarResultadoSorteo(sorteoId: string): Promise<void> {
+export async function avisarResultadoSorteo(sorteoId: string, demoraMs = 0): Promise<void> {
   try {
+    if (demoraMs > 0) await esperar(Math.min(demoraMs, 20_000));
     const sorteo = await prisma.sorteo.findUnique({ where: { id: sorteoId } });
     if (!sorteo?.sorteadoAt || !sorteo.ganadorUserId || !sorteo.ganadorEmail) return;
     const datos = datosDe(sorteo);

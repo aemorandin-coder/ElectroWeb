@@ -27,6 +27,7 @@ Los mismos tokens de la tienda (están en `herramientas/base.css`):
 - Azul de marca `--brand-500: #2a63cd` (el círculo de Chispa), `--brand-600: #1e4ba3`, `--brand-700: #1a3b7e`.
 - Tinta `--ink: #212529`, acento cian `--accent: #22d3ee`, verde `--success: #10b981`.
 - **Poppins** (500 a 800) para títulos y subtítulos grandes; **Inter** para lo que va dentro del teléfono (la web). Nunca pesos 900 ("black").
+- **Píldoras de colores sólidos:** nunca píldoras translúcidas ni colores lavados (`rgba` tintado con borde fino). Siempre fondo sólido opaco de alto contraste (`#dc2626` con texto blanco para `EN VIVO`, `#2a63cd` o `#1a3b7e` con texto blanco, o `#ffffff` con texto `#1a3b7e`).
 
 ## El estilo de la serie
 Sale del reel de Vale y lo eligió Andrés:

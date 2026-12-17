@@ -21,6 +21,8 @@ function paraElPanel(sorteo: Sorteo) {
     // C-297: la escala por monto y las reseñas
     boletosPorCompra: sorteo.boletosPorCompra, escalaUSD: Number(sorteo.escalaUSD), boletosPorEscala: sorteo.boletosPorEscala, boletosPorResena: sorteo.boletosPorResena,
     desde: diaDe(sorteo.desde), hasta: diaDe(sorteo.hasta), resultadoEl: diaDe(sorteo.resultadoEl),
+    horaLive: sorteo.horaLive ?? '',
+    tieneActa: Boolean(sorteo.actaLista),
     cerrado: new Date() > sorteo.hasta,
     sorteadoAt: sorteo.sorteadoAt?.toISOString() ?? null, ganadorEmail: sorteo.ganadorEmail, ganadorDetalle: sorteo.ganadorDetalle, ganadorCodigo: sorteo.ganadorCodigo,
     boletosAlSortear: sorteo.boletosAlSortear, huellaLista: sorteo.huellaLista,
@@ -73,6 +75,7 @@ export async function PUT(request: NextRequest) {
     ...(d.escalaUSD === undefined ? {} : { escalaUSD: d.escalaUSD }),
     ...(d.boletosPorEscala === undefined ? {} : { boletosPorEscala: d.boletosPorEscala }),
     ...(d.boletosPorResena === undefined ? {} : { boletosPorResena: d.boletosPorResena }),
+    ...(d.horaLive === undefined ? {} : { horaLive: d.horaLive || null }),
   };
   const actual = await prisma.sorteo.findFirst({ orderBy: { createdAt: 'desc' } });
   // Uno ya sorteado no se cambia: el próximo es un sorteo nuevo

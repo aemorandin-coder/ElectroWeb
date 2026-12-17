@@ -1,0 +1,138 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Portada: Faltan 3 días — PlayStation 4 (Propuesta A)</title><style>
+@font-face { font-family: Poppins; src: url(../assets/poppins-latin-500-normal.woff2) format('woff2'); font-weight: 500; }
+@font-face { font-family: Poppins; src: url(../assets/poppins-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
+@font-face { font-family: Poppins; src: url(../assets/poppins-latin-700-normal.woff2) format('woff2'); font-weight: 700; }
+@font-face { font-family: Poppins; src: url(../assets/poppins-latin-800-normal.woff2) format('woff2'); font-weight: 800; }
+@font-face { font-family: Inter; src: url(../assets/InterVariable.woff2) format('woff2'); font-weight: 100 900; }
+* { margin: 0; box-sizing: border-box; }
+html, body { width: 540px; height: 960px; overflow: hidden; }
+#p {
+  position: relative; width: 540px; height: 960px; overflow: hidden; color: #fff;
+  background:
+    radial-gradient(circle at 50% 47%, rgba(42,99,205,.56) 0%, rgba(26,59,126,.22) 38%, transparent 66%),
+    radial-gradient(circle at 50% 0%, rgba(117,153,222,.22) 0%, transparent 45%),
+    linear-gradient(180deg, #0b193c 0%, #122758 48%, #09132b 100%);
+}
+#p .grain {
+  position: absolute; inset: 0; opacity: .05; pointer-events: none;
+  background-image: linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+.top {
+  position: absolute; left: 32px; right: 32px; top: 134px; display: flex; align-items: center; justify-content: space-between; z-index: 20;
+}
+.top img.logoW { height: 22px; opacity: .96; display: block; }
+.kicker { font: 600 12px/1 Inter; letter-spacing: 1.8px; text-transform: uppercase; color: #aac1eb; }
+
+.heroTxt { position: absolute; left: 32px; right: 32px; top: 176px; text-align: center; z-index: 20; }
+.h1 {
+  font: 800 58px/.96 Poppins; letter-spacing: -2px; color: #fff;
+  text-shadow: 0 12px 32px rgba(4, 10, 28, .55);
+}
+.h1 span { color: #aac1eb; font-weight: 700; font-size: 40px; letter-spacing: -1px; display: block; margin-top: 6px; }
+.sub { margin-top: 12px; font: 500 16px/1.35 Inter; color: rgba(255,255,255,.84); }
+
+.psWrap { position: absolute; left: 56%; top: 326px; width: 356px; height: 356px; transform: translateX(-50%); z-index: 12; }
+.psGlow {
+  position: absolute; inset: 22px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(96,165,250,.5) 0%, rgba(42,99,205,.18) 55%, transparent 75%);
+  filter: blur(18px);
+}
+.psWrap img {
+  position: relative; width: 100%; height: 100%; object-fit: contain; z-index: 2; display: block;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent), linear-gradient(to bottom, transparent, black 8%, black 90%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent), linear-gradient(to bottom, transparent, black 8%, black 90%, transparent);
+  mask-composite: intersect;
+}
+.spec {
+  position: absolute; right: 26px; top: 676px; z-index: 22; white-space: nowrap;
+  font: 600 12px/1 Inter; letter-spacing: .2px; color: #ffffff;
+  padding: 7px 14px; border-radius: 999px; background: #2a63cd;
+  box-shadow: 0 10px 22px rgba(4,10,28,.45);
+}
+
+/* Chispa apoyado detrás del dock Double-Bezel (corte oculto debajo del dock, sin cruce con spec) */
+#chispa { position: absolute; left: -16px; top: 538px; width: 238px; height: 250px; z-index: 18; }
+#chispa svg { width: 100%; height: 100%; display: block; }
+
+.dockOuter {
+  position: absolute; left: 26px; right: 26px; top: 720px; padding: 6px; border-radius: 24px;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 24px 48px rgba(0,0,0,.45); z-index: 25;
+}
+.dockInner {
+  border-radius: 18px; padding: 14px 16px;
+  background: rgba(11, 25, 60, .94); box-shadow: inset 0 1px 0 rgba(255,255,255,.16);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.liveDot { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: #dc2626; font: 700 10.5px/1 Inter; letter-spacing: 1px; text-transform: uppercase; color: #ffffff; }
+.liveDot i { width: 6px; height: 6px; border-radius: 50%; background: #ffffff; display: inline-block; }
+.dockDate { font: 700 18px/1.15 Poppins; color: #fff; margin-top: 7px; }
+.dockUrl { font: 500 12.5px/1.2 Inter; color: #aac1eb; margin-top: 3px; }
+.logos { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+.icBox {
+  width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.icBox svg { display: block; }
+.icTik { background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+.icIg { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%); }
+.legal {
+  position: absolute; left: 24px; right: 24px; bottom: 16px; text-align: center;
+  font: 500 9.5px/1.2 Inter; color: rgba(255,255,255,.52); z-index: 40;
+}
+</style></head><body><div id="p">
+  <div class="grain"></div>
+  <div class="top">
+    <img class="logoW" src="../assets/logo-white.png" alt="Electro Shop">
+    <span class="kicker">Sorteo de Navidad</span>
+  </div>
+  <div class="heroTxt">
+    <div class="h1">FALTAN 3 DÍAS<span>Gana esta PlayStation 4</span></div>
+    <p class="sub">Cierra mañana viernes 18 · Aún tienes chance</p>
+  </div>
+  <div class="psWrap">
+    <div class="psGlow"></div>
+    <img src="../assets/sorteo/premio-ps4.jpg" alt="PlayStation 4 remanufacturada">
+  </div>
+  <div class="spec">PS4 Remanufacturada · 1000 GB · Envío gratis</div>
+  <div id="chispa"></div>
+  <div class="dockOuter">
+    <div class="dockInner">
+      <div>
+        <div class="liveDot"><i></i> Sorteo en vivo</div>
+        <div class="dockDate">Dom 20 Dic · 7:30 p. m.</div>
+        <div class="dockUrl">electroshopve.com/sorteo</div>
+      </div>
+      <div class="logos">
+        <div class="icBox icTik">
+          <svg width="26" height="26" viewBox="0 0 24 24">
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3z" fill="#25F4EE" transform="translate(-1,-0.85)"/>
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3z" fill="#FE2C55" transform="translate(1,0.85)"/>
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3z" fill="#ffffff"/>
+          </svg>
+        </div>
+        <div class="icBox icIg">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="#fff" stroke="none"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="legal">PlayStation y PS4 son marcas de Sony Interactive Entertainment. Consola remanufacturada.</div>
+</div>
+<script src="../mascota/chispa.js"></script>
+<script>
+document.getElementById('chispa').innerHTML = chispa({ pose: 'señala', expresion: 'serio', fondo: false });
+window.DURATION = 1; window.seek = () => {};
+window.ready = Promise.all([
+  document.fonts.load('600 16px Poppins'),
+  document.fonts.load('700 40px Poppins'),
+  document.fonts.load('800 58px Poppins'),
+  document.fonts.load('600 14px Inter'),
+  document.fonts.ready,
+  ...Array.from(document.images).map((i) => (i.complete ? 1 : new Promise((r) => { i.onload = r; i.onerror = r; }))),
+]).then(() => true);
+</script>
+</body></html>

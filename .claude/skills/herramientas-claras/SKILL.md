@@ -37,7 +37,9 @@ El equipo lo hizo regla para todo lo que se construya: **mensajes claros, ícono
    - "El número de 6 cifras de tu app", no "código TOTP".
    - "Llaves de repuesto", no "códigos de respaldo de un solo uso".
    - "Esta computadora", no "este dispositivo", cuando se sabe cuál es.
+   - "Sin ruletas externas: giramos los boletos reales en cámara", no "Azar criptográfico verificado".
    - "Puntos ES", nunca saldo (`CLAUDE.md`).
+   - En anuncios o pantallas de espera en la tienda, usa el azul sólido de marca y evita píldoras rojas chillonas que aturdan o cajas planas sin jerarquía; para plataformas externas (TikTok, Instagram) usa sus logos oficiales a color y centrados, nunca íconos planos monocromáticos.
 8. **Un error dice qué hacer.**
    - Bien: "Ese número ya cambió. Escribe el que ves ahora en la app."
    - Mal: "Código inválido".

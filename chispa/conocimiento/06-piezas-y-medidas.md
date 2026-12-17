@@ -13,7 +13,13 @@ Con `t` al final sale con fondo transparente.
 | **Portada del reel** | 1080 x 1920 | Lo importante en el **centro 1080 x 1440**: es lo que se ve en la cuadrícula del perfil | `piezas/portada-andres-chispa.html` |
 | **Portadas de historias destacadas** | 1080 x 1920 | Solo cuenta el **círculo del centro**. Sin texto: el nombre va debajo, en Instagram | `piezas/destacada.html` |
 
-**Cada reel se entrega con su portada, de una vez** (regla de Andrés del 11/10). La portada lleva el título corto del reel, a Chispa o una cara real, y el logo. Se puede usar un cuadro del video de fondo (`ffmpeg -ss 12 -i reel.mp4 -frames:v 1 fondo.jpg`).
+**Cada reel se entrega con su portada, de una vez** (regla de Andrés del 11/10). Reglas de dirección visual para portadas y flyers de Chispa (actualizadas 17/12):
+- **Elegir estilo intencional antes de diseñar:** preguntarse qué dirección estética es más viral para el producto y el canal (Estudio Dark Gaming, Editorial Azul Marca o Alto Contraste Limpio) y proponer **3 variantes reales en maqueta** antes de renderizar. Nunca repetir bordes negros neo-brutalistas ni pills amarillos por costumbre.
+- **Sin carnaval de colores:** paleta limpia de base neutra o azul de marca + máximo 1 acento. Nada de mezclar 4–5 colores de pastillas, sombras duras negras sobre fondos oscuros ni etiquetas compitiendo entre sí.
+- **Píldoras siempre de colores sólidos:** prohibidas las píldoras translúcidas, semitransparentes o de colores lavados/simples (`rgba` con borde fino de color encima de azul). Toda píldora (como `SORTEO EN VIVO`, horario, especificaciones o CTA) lleva **fondo sólido opaco** de alto contraste (`#dc2626` rojo sólido con texto y punto blancos para en vivo/urgencia, `#2a63cd` azul marca sólido con texto blanco, o `#ffffff` blanco sólido con texto `#1a3b7e`).
+- **Jerarquía estricta de títulos y subtítulos:** 1 titular grande en una sola familia sans-serif (sin mezclar cursivas serif dentro del título), 1 subtítulo corto subordinado y 1 barra limpia de cierre/CTA.
+- **Producto y marcas protagonistas:** foto del producto en grande con profundidad real (sin encerrarla en una cajita pequeña), Chispa apoyado limpiamente sin corte al aire, y **logos oficiales a color** cuando aparezcan plataformas como TikTok, Instagram, PlayStation o ZOOM.
+- **Zona segura de cuadrícula:** todo lo importante dentro del centro `1080 × 1440` (`y: 120..840` en lienzo `540 × 960`). Se puede usar un cuadro del video de fondo (`ffmpeg -ss 12 -i reel.mp4 -frames:v 1 fondo.jpg`).
 
 ### Las destacadas
 Fondo azul de marca, Chispa grande y un ícono de línea. Se cambian por parámetros:

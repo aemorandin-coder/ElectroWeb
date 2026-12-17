@@ -2527,6 +2527,10 @@ model Sorteo {
   entregaPermiso     Boolean   @default(false)
   /// Cuándo se publicó: la bandera del inicio la muestra 7 días desde aquí. Sin fecha, no está publicada
   entregaPublicadaAt DateTime?
+  /// G-80: hora del sorteo en vivo en Venezuela ("19:30"), opcional para mostrar el horario y contador del Live en /sorteo
+  horaLive           String?
+  /// G-80: instantánea congelada de la lista de boletos al sortear (para descargar acta verificable contra huellaLista)
+  actaLista          Json?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

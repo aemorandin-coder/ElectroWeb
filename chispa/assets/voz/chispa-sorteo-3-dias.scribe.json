@@ -1,0 +1,602 @@
+{
+  "language_code": "es",
+  "segments": [
+    {
+      "text": "¡Atención! Faltan solo tres días para el sorteo de la PlayStation 4, ¡y todavía tienes chance! Las compras y registros cierran mañana viernes dieciocho a medianoche. ¿Cómo sumas boletos hoy? Comprando desde cinco dólares te llevas dos boletos. Con cincuenta, cinco. Con cien, ¡diez! Si ya compraste, tu reseña aprobada suma un boleto más. Y sin comprar: dos amigos que activen su correo con tu enlace te dan un boleto, hasta tres. Si ya invitaste, mándales el recordatorio por WhatsApp hoy. Este domingo veinte de diciembre, a las siete y media de la noche, elegimos al ganador en vivo por TikTok Live e Instagram Live. Entra ya a electroshopve punto com, barra sorteo. ¡Esta PlayStation puede ser tuya!",
+      "start_time": 0.04,
+      "end_time": 45.4,
+      "words": [
+        {
+          "text": "¡Atención!",
+          "start_time": 0.04,
+          "end_time": 0.59
+        },
+        {
+          "text": "Faltan",
+          "start_time": 1.02,
+          "end_time": 1.338
+        },
+        {
+          "text": "solo",
+          "start_time": 1.338,
+          "end_time": 1.63
+        },
+        {
+          "text": "tres",
+          "start_time": 1.78,
+          "end_time": 1.978
+        },
+        {
+          "text": "días",
+          "start_time": 1.978,
+          "end_time": 2.175
+        },
+        {
+          "text": "para",
+          "start_time": 2.175,
+          "end_time": 2.512
+        },
+        {
+          "text": "el",
+          "start_time": 2.512,
+          "end_time": 2.68
+        },
+        {
+          "text": "sorteo",
+          "start_time": 2.68,
+          "end_time": 3.046
+        },
+        {
+          "text": "de",
+          "start_time": 3.046,
+          "end_time": 3.215
+        },
+        {
+          "text": "la",
+          "start_time": 3.215,
+          "end_time": 3.383
+        },
+        {
+          "text": "PlayStation",
+          "start_time": 3.383,
+          "end_time": 3.892
+        },
+        {
+          "text": "4,",
+          "start_time": 3.892,
+          "end_time": 4.28
+        },
+        {
+          "text": "¡y",
+          "start_time": 4.67,
+          "end_time": 4.841
+        },
+        {
+          "text": "todavía",
+          "start_time": 4.841,
+          "end_time": 5.417
+        },
+        {
+          "text": "tienes",
+          "start_time": 5.417,
+          "end_time": 5.823
+        },
+        {
+          "text": "chance!",
+          "start_time": 5.823,
+          "end_time": 6.29
+        },
+        {
+          "text": "Las",
+          "start_time": 6.81,
+          "end_time": 6.988
+        },
+        {
+          "text": "compras",
+          "start_time": 6.988,
+          "end_time": 7.358
+        },
+        {
+          "text": "y",
+          "start_time": 7.358,
+          "end_time": 7.507
+        },
+        {
+          "text": "registros",
+          "start_time": 7.507,
+          "end_time": 8.041
+        },
+        {
+          "text": "cierran",
+          "start_time": 8.041,
+          "end_time": 8.41
+        },
+        {
+          "text": "mañana",
+          "start_time": 8.41,
+          "end_time": 8.901
+        },
+        {
+          "text": "viernes",
+          "start_time": 8.901,
+          "end_time": 9.271
+        },
+        {
+          "text": "dieciocho",
+          "start_time": 9.271,
+          "end_time": 9.804
+        },
+        {
+          "text": "a",
+          "start_time": 9.804,
+          "end_time": 9.954
+        },
+        {
+          "text": "medianoche.",
+          "start_time": 9.954,
+          "end_time": 10.69
+        },
+        {
+          "text": "¿Cómo",
+          "start_time": 11.34,
+          "end_time": 11.608
+        },
+        {
+          "text": "sumas",
+          "start_time": 11.608,
+          "end_time": 11.888
+        },
+        {
+          "text": "boletos",
+          "start_time": 11.888,
+          "end_time": 12.301
+        },
+        {
+          "text": "hoy?",
+          "start_time": 12.301,
+          "end_time": 12.49
+        },
+        {
+          "text": "Comprando",
+          "start_time": 12.97,
+          "end_time": 13.413
+        },
+        {
+          "text": "desde",
+          "start_time": 13.413,
+          "end_time": 13.696
+        },
+        {
+          "text": "cinco",
+          "start_time": 13.696,
+          "end_time": 13.979
+        },
+        {
+          "text": "dólares",
+          "start_time": 13.979,
+          "end_time": 14.398
+        },
+        {
+          "text": "te",
+          "start_time": 14.398,
+          "end_time": 14.534
+        },
+        {
+          "text": "llevas",
+          "start_time": 14.534,
+          "end_time": 14.829
+        },
+        {
+          "text": "dos",
+          "start_time": 14.829,
+          "end_time": 14.977
+        },
+        {
+          "text": "boletos.",
+          "start_time": 14.977,
+          "end_time": 15.44
+        },
+        {
+          "text": "Con",
+          "start_time": 16.01,
+          "end_time": 16.18
+        },
+        {
+          "text": "cincuenta,",
+          "start_time": 16.18,
+          "end_time": 16.74
+        },
+        {
+          "text": "cinco.",
+          "start_time": 16.94,
+          "end_time": 17.29
+        },
+        {
+          "text": "Con",
+          "start_time": 17.7,
+          "end_time": 17.919
+        },
+        {
+          "text": "cien,",
+          "start_time": 17.919,
+          "end_time": 18.22
+        },
+        {
+          "text": "¡diez!",
+          "start_time": 18.4,
+          "end_time": 19.01
+        },
+        {
+          "text": "Si",
+          "start_time": 19.4,
+          "end_time": 19.558
+        },
+        {
+          "text": "ya",
+          "start_time": 19.558,
+          "end_time": 19.715
+        },
+        {
+          "text": "compraste,",
+          "start_time": 19.715,
+          "end_time": 20.28
+        },
+        {
+          "text": "tu",
+          "start_time": 20.44,
+          "end_time": 20.58
+        },
+        {
+          "text": "reseña",
+          "start_time": 20.58,
+          "end_time": 20.998
+        },
+        {
+          "text": "aprobada",
+          "start_time": 20.998,
+          "end_time": 21.556
+        },
+        {
+          "text": "suma",
+          "start_time": 21.556,
+          "end_time": 21.835
+        },
+        {
+          "text": "un",
+          "start_time": 21.835,
+          "end_time": 21.975
+        },
+        {
+          "text": "boleto",
+          "start_time": 21.975,
+          "end_time": 22.393
+        },
+        {
+          "text": "más.",
+          "start_time": 22.393,
+          "end_time": 22.59
+        },
+        {
+          "text": "Y",
+          "start_time": 22.97,
+          "end_time": 23.114
+        },
+        {
+          "text": "sin",
+          "start_time": 23.114,
+          "end_time": 23.284
+        },
+        {
+          "text": "comprar:",
+          "start_time": 23.284,
+          "end_time": 23.69
+        },
+        {
+          "text": "dos",
+          "start_time": 24.02,
+          "end_time": 24.163
+        },
+        {
+          "text": "amigos",
+          "start_time": 24.163,
+          "end_time": 24.556
+        },
+        {
+          "text": "que",
+          "start_time": 24.556,
+          "end_time": 24.699
+        },
+        {
+          "text": "activen",
+          "start_time": 24.699,
+          "end_time": 25.104
+        },
+        {
+          "text": "su",
+          "start_time": 25.104,
+          "end_time": 25.236
+        },
+        {
+          "text": "correo",
+          "start_time": 25.236,
+          "end_time": 25.521
+        },
+        {
+          "text": "con",
+          "start_time": 25.521,
+          "end_time": 25.663
+        },
+        {
+          "text": "tu",
+          "start_time": 25.663,
+          "end_time": 25.795
+        },
+        {
+          "text": "enlace",
+          "start_time": 25.795,
+          "end_time": 26.188
+        },
+        {
+          "text": "te",
+          "start_time": 26.188,
+          "end_time": 26.32
+        },
+        {
+          "text": "dan",
+          "start_time": 26.32,
+          "end_time": 26.462
+        },
+        {
+          "text": "un",
+          "start_time": 26.462,
+          "end_time": 26.594
+        },
+        {
+          "text": "boleto,",
+          "start_time": 26.594,
+          "end_time": 27.03
+        },
+        {
+          "text": "hasta",
+          "start_time": 27.48,
+          "end_time": 27.905
+        },
+        {
+          "text": "tres.",
+          "start_time": 27.905,
+          "end_time": 28.21
+        },
+        {
+          "text": "Si",
+          "start_time": 28.62,
+          "end_time": 28.756
+        },
+        {
+          "text": "ya",
+          "start_time": 28.756,
+          "end_time": 28.891
+        },
+        {
+          "text": "invitaste,",
+          "start_time": 28.891,
+          "end_time": 29.49
+        },
+        {
+          "text": "mándales",
+          "start_time": 29.71,
+          "end_time": 30.156
+        },
+        {
+          "text": "el",
+          "start_time": 30.156,
+          "end_time": 30.297
+        },
+        {
+          "text": "recordatorio",
+          "start_time": 30.297,
+          "end_time": 31.024
+        },
+        {
+          "text": "por",
+          "start_time": 31.024,
+          "end_time": 31.177
+        },
+        {
+          "text": "WhatsApp",
+          "start_time": 31.177,
+          "end_time": 31.46
+        },
+        {
+          "text": "hoy.",
+          "start_time": 31.7,
+          "end_time": 31.87
+        },
+        {
+          "text": "Este",
+          "start_time": 32.44,
+          "end_time": 32.71
+        },
+        {
+          "text": "domingo",
+          "start_time": 32.71,
+          "end_time": 33.127
+        },
+        {
+          "text": "veinte",
+          "start_time": 33.127,
+          "end_time": 33.421
+        },
+        {
+          "text": "de",
+          "start_time": 33.421,
+          "end_time": 33.556
+        },
+        {
+          "text": "diciembre,",
+          "start_time": 33.556,
+          "end_time": 34.04
+        },
+        {
+          "text": "a",
+          "start_time": 34.18,
+          "end_time": 34.293
+        },
+        {
+          "text": "las",
+          "start_time": 34.293,
+          "end_time": 34.427
+        },
+        {
+          "text": "siete",
+          "start_time": 34.427,
+          "end_time": 34.685
+        },
+        {
+          "text": "y",
+          "start_time": 34.685,
+          "end_time": 34.798
+        },
+        {
+          "text": "media",
+          "start_time": 34.798,
+          "end_time": 35.055
+        },
+        {
+          "text": "de",
+          "start_time": 35.055,
+          "end_time": 35.179
+        },
+        {
+          "text": "la",
+          "start_time": 35.179,
+          "end_time": 35.302
+        },
+        {
+          "text": "noche,",
+          "start_time": 35.302,
+          "end_time": 35.6
+        },
+        {
+          "text": "elegimos",
+          "start_time": 35.82,
+          "end_time": 36.491
+        },
+        {
+          "text": "al",
+          "start_time": 36.491,
+          "end_time": 36.659
+        },
+        {
+          "text": "ganador",
+          "start_time": 36.659,
+          "end_time": 37.177
+        },
+        {
+          "text": "en",
+          "start_time": 37.177,
+          "end_time": 37.345
+        },
+        {
+          "text": "vivo",
+          "start_time": 37.345,
+          "end_time": 37.681
+        },
+        {
+          "text": "por",
+          "start_time": 37.681,
+          "end_time": 37.863
+        },
+        {
+          "text": "TikTok",
+          "start_time": 37.863,
+          "end_time": 38.153
+        },
+        {
+          "text": "Live",
+          "start_time": 38.153,
+          "end_time": 38.395
+        },
+        {
+          "text": "e",
+          "start_time": 38.395,
+          "end_time": 38.548
+        },
+        {
+          "text": "Instagram",
+          "start_time": 38.548,
+          "end_time": 38.958
+        },
+        {
+          "text": "Live.",
+          "start_time": 38.958,
+          "end_time": 39.2
+        },
+        {
+          "text": "Entra",
+          "start_time": 39.74,
+          "end_time": 40.113
+        },
+        {
+          "text": "ya",
+          "start_time": 40.113,
+          "end_time": 40.292
+        },
+        {
+          "text": "a",
+          "start_time": 40.292,
+          "end_time": 40.456
+        },
+        {
+          "text": "electroshopve",
+          "start_time": 40.456,
+          "end_time": 41.254
+        },
+        {
+          "text": "punto",
+          "start_time": 41.254,
+          "end_time": 41.627
+        },
+        {
+          "text": "com,",
+          "start_time": 41.627,
+          "end_time": 41.88
+        },
+        {
+          "text": "barra",
+          "start_time": 41.88,
+          "end_time": 42.253
+        },
+        {
+          "text": "sorteo.",
+          "start_time": 42.253,
+          "end_time": 42.7
+        },
+        {
+          "text": "¡Esta",
+          "start_time": 43.27,
+          "end_time": 43.675
+        },
+        {
+          "text": "PlayStation",
+          "start_time": 43.675,
+          "end_time": 44.287
+        },
+        {
+          "text": "puede",
+          "start_time": 44.287,
+          "end_time": 44.709
+        },
+        {
+          "text": "ser",
+          "start_time": 44.709,
+          "end_time": 44.929
+        },
+        {
+          "text": "tuya!",
+          "start_time": 44.929,
+          "end_time": 45.4
+        }
+      ]
+    }
+  ]
+}

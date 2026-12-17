@@ -10,6 +10,25 @@ El 18/11 el equipo vio la primera versión del reel C-300 y la rechazó: "las ca
 
 Esta skill junta lo que hacen esas cinco, en nuestras palabras y con nuestro motor (`chispa/`: HTML con `seek(t)`, grabado cuadro a cuadro). Sus programas no se instalaron: piden Chrome o licencias aparte. Las fuentes están al final.
 
+## 0. Dirección creativa, jerarquía y anti-carnaval (obligatorio antes de diseñar)
+Antes de escribir HTML/CSS para cualquier portada, flyer o cuadro 0 de un reel de Chispa, **detente y responde primero**:
+1. **¿Cuál es el objetivo y el estilo más viral para esta pieza?** No clones la plantilla anterior por inercia (por ejemplo, bordes negros gruesos neo-brutalistas con etiquetas amarillas). Elige intencionalmente una dirección coherente con el producto y el público:
+   - *Estudio Dark / Gaming* (fondo azul noche profundo `#0e1b3d → #1a3b7e`, luz radial sobre el producto real, vidrio sutil);
+   - *Editorial Marca* (azul Electro Shop `#2a63cd → #1a3b7e`, tipografía display asimétrica y tarjetas Double-Bezel limpias);
+   - *Alto Contraste Limpio* (superficie blanca `#f8f9fa`, tinta `#111317`, un solo acento azul de marca `#2a63cd` y foto protagonista).
+2. **Prohibido el carnaval de colores:**
+   - Paleta cerrada: 1 fondo base + tinta principal/secundaria neutra + **máximo 1 color de acento** (el azul de marca o blanco sobre oscuro).
+   - **Cero pills amarillos** y cero mezcla simultánea de etiquetas amarillas, verdes, rojas, negras y azules compitiendo en el mismo lienzo.
+   - **Píldoras siempre en color sólido (nunca translúcidas ni lavadas):** está prohibido usar píldoras semitransparentes (`rgba(..., 0.15..0.25)` con borde fino tintado, que sobre azul se ven apagadas o moradas). Toda píldora de estado, etiqueta o sello debe ir en **color sólido opaco** con contraste fuerte: rojo sólido `#dc2626` con punto y texto blancos (`#ffffff`) para `EN VIVO` / urgencia puntual, azul sólido de marca `#2a63cd` o `#1a3b7e` con texto blanco, o blanco sólido `#ffffff` con texto `#1a3b7e`.
+   - El rojo (`#dc2626`) se reserva estrictamente para un único punto o píldora sólida `EN VIVO` / urgencia puntual cuando de verdad aplica — nunca como caja gigante junto a otros tres colores.
+3. **Jerarquía tipográfica estricta (máximo 3 niveles en pantalla):**
+   - **Nivel 1 · Titular / Dato protagonista:** 1 sola idea corta (2–5 palabras), tamaño dominante, **una sola familia display** (`Poppins` o `Inter`, nunca incrustar cursivas serif como `Instrument Serif` dentro de un titular sans-serif).
+   - **Nivel 2 · Subtítulo de apoyo:** 1 línea sobria, menor peso y contraste subordinado. Sin cajas pesadas ni 4 stickers compitiendo alrededor.
+   - **Nivel 3 · Cierre / CTA:** 1 sola barra limpia inferior (fecha/hora, enlace o llamado).
+4. **Regla de los 3 elementos en portada y cuadro 0:** 1 foco visual protagonista (producto real en grande con profundidad/luz, nunca una miniatura pequeña) + 1 titular limpio + 1 barra de evento/CTA. Si hay 5 etiquetas flotando, sobran 4.
+5. **Logos oficiales a color para redes y marcas:** cuando el gancho mencione **TikTok, Instagram, PlayStation, ZOOM o WhatsApp**, usa sus **logos oficiales reconocibles a color** (ej. nota TikTok con cian `#25F4EE` + rosa `#FE2C55` + blanco sobre negro; cámara Instagram con degradado oficial), nunca íconos planos grises ni solo texto.
+6. **Maquetas reales antes de renderizar:** para toda portada o dirección nueva de reel, genera **3 variantes reales distintas** servidas por HTTP local, ábrelas en Chrome y deja que el equipo elija viendo **antes** de renderizar el MP4 completo.
+
 ## 1. Capturar (`chispa/herramientas/tienda/`)
 - **Datos de prueba, nunca clientes.** Hay que sembrar datos realistas antes de capturar: una pantalla vacía o con "lorem ipsum" no sirve, y una con clientes reales no se puede publicar. `sembrar-sorteo.mjs` llena un esquema aparte con productos reales de la API pública y cuentas inventadas.
 - **La tienda, compilada desde `main`:** el mismo código que va a producción, a 390 px de ancho, sin barra de desplazamiento.

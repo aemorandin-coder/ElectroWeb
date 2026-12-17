@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Faltan 3 días para la PS4 — Propuesta A (PlayStation Studio)</title>
+<style>
+/*BASE*/
+/* ---------- Reel cuenta regresiva: 3 días para el Sorteo de Navidad PS4 (Propuesta A aprobada) ----------
+   Dirección visual: PlayStation Studio · Azul Noche Cinematográfico (#0b193c -> #122758 -> #09132b) + luz radial
+   azul marca (#2a63cd) + tarjetas Double-Bezel limpias + logos oficiales a color centrados de TikTok e Instagram.
+   Cero pills amarillos, cero carnaval de colores, 3 niveles estrictos de jerarquía y Chispa 3.1 apoyado abajo. */
+#stage { background: #09132b; }
+#bgDark {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(42,99,205,.52) 0%, rgba(26,59,126,.2) 40%, transparent 68%),
+    radial-gradient(circle at 50% 0%, rgba(117,153,222,.22) 0%, transparent 45%),
+    linear-gradient(180deg, #0b193c 0%, #122758 48%, #09132b 100%) !important;
+}
+#bgDark .grid {
+  opacity: .06 !important;
+  background-image: linear-gradient(rgba(255,255,255,.38) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.38) 1px, transparent 1px) !important;
+  background-size: 44px 44px !important;
+}
+#bgBlue {
+  background:
+    radial-gradient(circle at 50% 35%, rgba(74,132,240,.34) 0%, transparent 56%),
+    linear-gradient(180deg, #1a3b7e 0%, #122758 56%, #09132b 100%) !important;
+}
+#cam { position: absolute; left: 0; top: 0; width: 540px; height: 960px; transform-origin: 0 0; z-index: 10; }
+#ph { position: absolute; left: 130px; top: 165px; width: 280px; height: 606px; }
+#ph .fr { position: absolute; inset: 0; border-radius: 44px; background: #0d0e10; padding: 8px;
+  box-shadow: 0 0 0 2px #2c2f34, 0 0 0 3px #0a0a0b, 0 34px 70px rgba(0,0,0,.55), 0 10px 25px rgba(0,0,0,.35); }
+#ph .sc { position: relative; width: 100%; height: 100%; border-radius: 36px; overflow: hidden; background: #fff; }
+#ph .st { position: absolute; left: 0; right: 0; top: 0; height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 2px 22px 0 26px;
+  font: 600 11.5px/1 Inter; color: #111; background: #fff; z-index: 6; }
+#ph .isl { position: absolute; left: 50%; top: 6px; width: 74px; height: 20px; margin-left: -37px; border-radius: 12px; background: #000; z-index: 7; }
+#vista { position: absolute; left: 0; top: 26px; width: 264px; height: 564px; overflow: hidden; background: #f8f9fa; }
+.pg { position: absolute; inset: 0; opacity: 0; }
+.pg .scroller { position: absolute; left: 0; top: 0; width: 264px; will-change: transform; }
+.pg .scroller img { display: block; width: 264px; }
+.pg .fijo { position: absolute; display: block; }
+#dim { position: absolute; inset: 0; z-index: 5; opacity: 0; background: rgba(8, 12, 24, .45); backdrop-filter: brightness(.68) saturate(.28) blur(1.6px); }
+.lift { position: absolute; display: block; border-radius: 11px; opacity: 0; z-index: 20; transform-origin: 50% 50%; }
+.ring { position: absolute; border: 2.5px solid #2a63cd; border-radius: 9px; box-shadow: 0 0 0 2.5px #fff, 0 0 16px rgba(42,99,205,.6); opacity: 0; z-index: 22; }
+.chip { position: absolute; z-index: 23; transform-origin: 50% 100%; opacity: 0; white-space: nowrap; padding: 3px 10px; border-radius: 999px;
+  background: #2a63cd; color: #fff; font: 700 13px/1.2 Poppins; border: 2px solid #fff; box-shadow: 0 8px 18px rgba(0,0,0,.3); }
+.tap { position: absolute; z-index: 24; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; opacity: 0;
+  background: rgba(255,255,255,.92); border: 2px solid rgba(17,19,23,.25); box-shadow: 0 6px 16px rgba(0,0,0,.35); }
+.rip { position: absolute; z-index: 23; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid #fff; opacity: 0; }
+.brillo { position: absolute; z-index: 21; opacity: 0; overflow: hidden; border-radius: 11px; pointer-events: none; }
+.brillo i { position: absolute; top: -20%; bottom: -20%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.78), transparent); }
+
+.escenaCard { position: absolute; left: 26px; right: 26px; z-index: 26; opacity: 0; transform-origin: 50% 50%; pointer-events: none; }
+.psFundido {
+  -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent), linear-gradient(to bottom, transparent, black 8%, black 90%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent), linear-gradient(to bottom, transparent, black 8%, black 90%, transparent);
+  mask-composite: intersect;
+}
+.icBox {
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 11px;
+}
+.icBox svg { display: block; }
+.icTik { background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+.icIg { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%); }
+
+/* ====== ACTO 0: PROPUESTA A · PLAYSTATION STUDIO (Cuadro 0) ====== */
+#heroA { top: 118px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+#heroA .top { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
+#heroA .top img { height: 20px; opacity: .95; display: block; }
+#heroA .kicker { font: 600 11.5px/1 Inter; letter-spacing: 1.8px; text-transform: uppercase; color: #aac1eb; }
+#heroA .h1 { margin-top: 14px; font: 800 54px/.95 Poppins; letter-spacing: -2px; color: #fff; text-shadow: 0 12px 32px rgba(4,10,28,.55); }
+#heroA .h1 span { display: block; margin-top: 4px; font: 700 34px/1.02 Poppins; letter-spacing: -1px; color: #aac1eb; }
+#heroA .sub { margin-top: 10px; font: 500 15px/1.3 Inter; color: rgba(255,255,255,.82); }
+#heroA .psStage { position: relative; width: 220px; height: 210px; margin-top: 6px; display: flex; align-items: center; justify-content: center; }
+#heroA .psGlow { position: absolute; inset: 12px; border-radius: 50%; background: radial-gradient(circle, rgba(96,165,250,.48) 0%, rgba(42,99,205,.18) 55%, transparent 75%); filter: blur(16px); }
+#heroA .psStage img { position: relative; width: 216px; height: 216px; object-fit: contain; z-index: 2; }
+#heroA .spec { margin-top: -6px; padding: 7px 15px; border-radius: 999px; background: #2a63cd; color: #ffffff; font: 600 12px/1 Inter; box-shadow: 0 10px 22px rgba(4,10,28,.45); }
+
+/* ====== ACTO 1: CIERRE MAÑANA VIERNES 18 (Double-Bezel Studio) ====== */
+#cierreCard { top: 158px; padding: 7px; border-radius: 28px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 28px 56px rgba(0,0,0,.46); }
+#cierreCard .in {
+  border-radius: 21px; padding: 26px 22px; text-align: center;
+  background: linear-gradient(170deg, #1a3b7e 0%, #0b193c 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18); color: #fff;
+}
+#cierreCard .ey { display: inline-flex; align-items: center; gap: 7px; padding: 7px 15px; border-radius: 999px; background: #dc2626; font: 700 11.5px/1 Inter; letter-spacing: 1.4px; text-transform: uppercase; color: #ffffff; box-shadow: 0 8px 18px rgba(220,38,38,.38); }
+#cierreCard .ey i { width: 7px; height: 7px; border-radius: 50%; background: #ffffff; }
+#cierreCard .dia { margin-top: 16px; font: 800 40px/1.04 Poppins; letter-spacing: -1.2px; color: #fff; }
+#cierreCard .hora { margin-top: 14px; display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 999px; background: #ffffff; font: 700 15px/1 Inter; color: #1a3b7e; box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+#cierreCard .subc { margin-top: 14px; font: 500 13.5px/1.4 Inter; color: #aac1eb; }
+
+/* ====== ACTO 3: ANUNCIO LIVE DOMINGO 20 · 7:30 P. M. (Propuesta A · Logos Oficiales Centrados) ====== */
+#liveCard { top: 148px; padding: 7px; border-radius: 28px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 30px 60px rgba(0,0,0,.46); }
+#liveCard .in {
+  border-radius: 21px; padding: 24px 20px 22px; text-align: center; color: #fff;
+  background: linear-gradient(170deg, #1a3b7e 0%, #0b193c 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+}
+#liveCard .livePill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px;
+  background: #dc2626; color: #ffffff; box-shadow: 0 10px 22px rgba(220,38,38,.42);
+  font: 700 12px/1 Inter; letter-spacing: 1.4px; text-transform: uppercase;
+}
+#liveCard .livePill i { width: 8px; height: 8px; border-radius: 50%; background: #ffffff; }
+#liveCard .fecha { margin-top: 14px; font: 800 34px/1.05 Poppins; letter-spacing: -1px; color: #fff; }
+#liveCard .hora { margin-top: 8px; font: 700 48px/1 Poppins; letter-spacing: -1.5px; color: #fff; }
+#liveCard .subLive { margin-top: 6px; font: 500 13.5px/1.3 Inter; color: #aac1eb; }
+#liveCard .redes { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+#liveCard .net {
+  display: flex; align-items: center; gap: 11px; padding: 11px 13px; border-radius: 16px; text-align: left;
+  background: rgba(255,255,255,.96); color: #111317; box-shadow: 0 10px 24px rgba(0,0,0,.22);
+}
+#liveCard .netTxt b { display: block; font: 700 15px/1.1 Poppins; color: #111317; }
+#liveCard .netTxt p { margin-top: 2px; font: 500 11.5px/1.2 Inter; color: #495057; }
+
+/* ====== ACTO 4: CTA FINAL STUDIO ====== */
+#ctaCard { top: 148px; padding: 7px; border-radius: 28px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 28px 56px rgba(0,0,0,.46); }
+#ctaCard .in {
+  border-radius: 21px; padding: 20px; text-align: center;
+  background: linear-gradient(170deg, rgba(26,59,126,.9) 0%, rgba(11,25,60,.97) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18); color: #fff;
+}
+#ctaCard .topRow { display: flex; align-items: center; gap: 14px; text-align: left; }
+#ctaCard .psFinal { width: 118px; height: 118px; object-fit: contain; flex-shrink: 0; }
+#ctaCard .tit { font: 800 25px/1.08 Poppins; color: #fff; letter-spacing: -.5px; }
+#ctaCard .meta { margin-top: 6px; font: 500 13px/1.3 Inter; color: #d4e0f5; }
+#ctaCard .zoomRow { margin-top: 9px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: #fff; font: 700 11.5px/1 Inter; color: #1a3b7e; }
+#ctaCard .zoomRow img { height: 12px; display: block; }
+#ctaCard .urlPill { margin-top: 16px; padding: 13px 16px; border-radius: 14px; background: #2a63cd; color: #ffffff; font: 700 22px/1.1 Poppins; letter-spacing: -.3px; box-shadow: 0 12px 26px rgba(42,99,205,.45); }
+#ctaCard .subUrl { margin-top: 10px; font: 500 12.5px/1.2 Inter; color: #aac1eb; }
+
+/* Etiquetas limpias sobre el teléfono (colores sólidos de marca) */
+.st2 { position: absolute; z-index: 30; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 14px;
+  font: 700 20px/1.15 Poppins, sans-serif; box-shadow: 0 14px 32px rgba(0,0,0,.38); opacity: 0; transform-origin: 50% 50%; }
+.st2.col { flex-direction: column; gap: 2px; text-align: center; }
+.st2.glass { background: #1a3b7e; color: #ffffff; }
+.st2.blue { background: #2a63cd; color: #ffffff; }
+.st2 small { display: block; font: 500 12.5px Inter; color: #d4e0f5; margin-top: 2px; }
+.arriba { left: 0; right: 0; margin: 0 auto; width: max-content; max-width: 472px; top: 112px; }
+#comoQ { left: 0; right: 0; margin: 0 auto; width: max-content; max-width: 460px; white-space: normal; text-align: center; top: 226px; font-size: 32px; font-weight: 800; padding: 16px 26px; border-radius: 20px; }
+
+#disc, #chispa { position: absolute; left: 0; top: 0; width: 400px; height: 420px; transform-origin: 0 0; }
+#chispa { z-index: 40; } #disc { z-index: 39; }
+#disc svg, #chispa svg { width: 400px; height: 420px; display: block; }
+#sub { position: absolute; left: 0; right: 0; display: flex; justify-content: center; z-index: 50; }
+#pill { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 432px; padding: 8px 13px; border-radius: 12px;
+  background: #0e1b3d; color: #ffffff;
+  font: 700 21px/1.2 Poppins; visibility: hidden; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+#pill span { padding: 1px 7px; border-radius: 7px; }
+#pill span.on { background: #2a63cd; color: #fff; }
+#confeti { position: absolute; inset: 0; z-index: 45; pointer-events: none; }
+#confeti i { position: absolute; display: block; width: 9px; height: 14px; border-radius: 2px; opacity: 0; }
+#legal { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: 500 9px Inter; color: rgba(255,255,255,.52); z-index: 60; }
+</style></head>
+<body>
+<div id="stage">
+  <div id="bgDark"><div class="grid"></div></div>
+  <div id="bgBlue"><div class="panel pA"></div><div class="panel pB"></div><div class="panel pC"></div><div class="glow"></div></div>
+  <div class="noise"></div>
+
+  <!-- Teléfono con capturas reales 4x -->
+  <div id="cam">
+    <div id="ph"><div class="fr"><div class="sc">
+      <div class="st"><span>9:41</span><span style="display:flex;gap:4px;align-items:center"><svg width="16" height="11" viewBox="0 0 16 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#111"/><rect x="4.3" y="5" width="3" height="6" rx="1" fill="#111"/><rect x="8.6" y="2.5" width="3" height="8.5" rx="1" fill="#111"/><rect x="12.9" y="0" width="3" height="11" rx="1" fill="#111"/></svg><svg width="22" height="11" viewBox="0 0 22 11"><rect x=".5" y=".5" width="18" height="10" rx="3" fill="none" stroke="#111" opacity=".5"/><rect x="2" y="2" width="13" height="7" rx="1.8" fill="#111"/><rect x="19.5" y="3.5" width="1.6" height="4" rx=".8" fill="#111" opacity=".5"/></svg></span></div>
+      <div class="isl"></div>
+      <div id="vista"><div id="dim"></div></div>
+    </div></div></div>
+    <div id="capa"></div>
+  </div>
+
+  <!-- Acto 0: Propuesta A · PlayStation Studio (cuadro 0 inmediato) -->
+  <div class="escenaCard" id="heroA">
+    <div class="top">
+      <img src="../assets/logo-white.png" alt="Electro Shop">
+      <span class="kicker">Sorteo de Navidad</span>
+    </div>
+    <div class="h1">FALTAN 3 DÍAS<span>Gana esta PlayStation 4</span></div>
+    <p class="sub">Cierra mañana viernes 18 · Aún tienes chance</p>
+    <div class="psStage">
+      <div class="psGlow"></div>
+      <img class="psFundido" src="../assets/sorteo/premio-ps4.jpg" alt="PlayStation 4">
+    </div>
+    <div class="spec">PS4 Remanufacturada · 1000 GB · Envío gratis</div>
+  </div>
+
+  <!-- Acto 1: Cierre mañana viernes 18 -->
+  <div class="escenaCard" id="cierreCard">
+    <div class="in">
+      <div class="ey"><i></i> Últimas horas</div>
+      <div class="dia">Cierra mañana<br>viernes 18 dic.</div>
+      <div class="hora">Hasta las 11:59 p. m. (hora VE)</div>
+      <div class="subc">Cuentan compras pagadas, reseñas aprobadas y amigos activos</div>
+    </div>
+  </div>
+
+  <!-- Acto 2: Pregunta puente + etiquetas limpias -->
+  <div class="st2 blue" id="comoQ">¿Cómo sumas boletos hoy?</div>
+  <div class="st2 blue arriba" id="comprasT">Comprando: más boletos</div>
+  <div class="st2 glass arriba" id="resenaT">Tu reseña aprobada: +1 boleto</div>
+  <div class="st2 glass col arriba" id="amigosT"><span>Sin comprar: 2 amigos = 1 boleto</span><small>Hasta 3 boletos invitando</small></div>
+  <div class="st2 blue arriba" id="recordarT">Recuérdaselo por WhatsApp hoy</div>
+
+  <!-- Acto 3: Anuncio Live Domingo 20 · 7:30 p. m. (Logos oficiales centrados) -->
+  <div class="escenaCard" id="liveCard">
+    <div class="in">
+      <div class="livePill"><i></i> Sorteo en vivo</div>
+      <div class="fecha">Domingo 20 de Diciembre</div>
+      <div class="hora">7:30 p. m.</div>
+      <div class="subLive">Hora Venezuela · electroshopve.com/sorteo</div>
+      <div class="redes">
+        <div class="net">
+          <div class="icBox icTik" style="width:42px;height:42px">
+            <svg width="24" height="24" viewBox="0 0 24 24">
+              <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3z" fill="#25F4EE" transform="translate(-1,-0.85)"/>
+              <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3z" fill="#FE2C55" transform="translate(1,0.85)"/>
+              <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3z" fill="#ffffff"/>
+            </svg>
+          </div>
+          <div class="netTxt"><b>TikTok</b><p>En vivo · 7:30 p. m.</p></div>
+        </div>
+        <div class="net">
+          <div class="icBox icIg" style="width:42px;height:42px">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.15" fill="#fff" stroke="none"/>
+            </svg>
+          </div>
+          <div class="netTxt"><b>Instagram</b><p>En vivo · 7:30 p. m.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Acto 4: CTA final -->
+  <div class="escenaCard" id="ctaCard">
+    <div class="in">
+      <div class="topRow">
+        <img class="psFinal psFundido" src="../assets/sorteo/premio-ps4.jpg" alt="PS4">
+        <div>
+          <div class="tit">¡Puede ser tuya!</div>
+          <div class="meta">PS4 remanufacturada · 1000 GB<br>1 control azul eléctrico</div>
+          <div class="zoomRow">Envío gratis por <img src="../assets/zoom.png" alt="ZOOM"></div>
+        </div>
+      </div>
+      <div class="urlPill">electroshopve.com/sorteo</div>
+      <div class="subUrl">Cierre: viernes 18 dic. · Live: domingo 20 · 7:30 p. m.</div>
+    </div>
+  </div>
+
+  <div id="confeti"></div>
+  <div id="sub"><div id="pill"></div></div>
+  <div id="disc"><svg viewBox="0 0 400 420"><circle cx="200" cy="232" r="150" fill="#2a63cd"/><circle cx="200" cy="232" r="166" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity=".45"/></svg></div>
+  <div id="chispa"></div>
+  <div id="legal">PlayStation y PS4 son marcas de Sony Interactive Entertainment. Consola remanufacturada.</div>
+</div>
+<script src="../mascota/chispa.js"></script>
+<script>
+const VOZ = /*VOZ:chispa-sorteo-3-dias*/;
+const LAYOUT = /*JSON:sorteo/layout.json*/;
+const $ = (s) => document.querySelector(s);
+const norm = (w) => w.toLowerCase().replace(/[^a-z0-9áéíóúñü]/g, '');
+const D = (w, desde = 0) => { const p = VOZ.palabras.find((q) => norm(q.w) === norm(w) && q.t0 >= desde - .001); if (!p) throw new Error('falta ' + w); return p.t0; };
+const FIN = VOZ.palabras[VOZ.palabras.length - 1].t1;
+window.DURATION = Math.ceil((FIN + 1.4) * 10) / 10;
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const bez = (x1, y1, x2, y2) => (t) => {
+  t = clamp(t); let u = t;
+  for (let i = 0; i < 8; i++) { const a = 3 * x1 * u * (1 - u) ** 2 + 3 * x2 * u * u * (1 - u) + u ** 3 - t, d = 3 * x1 * (1 - u) ** 2 + 6 * (x2 - x1) * u * (1 - u) + 3 * (1 - x2) * u * u; if (Math.abs(d) < 1e-6) break; u = clamp(u - a / d); }
+  return 3 * y1 * u * (1 - u) ** 2 + 3 * y2 * u * u * (1 - u) + u ** 3;
+};
+const SUAVE = bez(.45, 0, .15, 1), FRENO = bez(.23, 1, .32, 1), SALE = bez(.55, 0, 1, .45);
+const pop = (x, s = 1.7) => { x = clamp(x); return 1 + (s + 1) * (x - 1) ** 3 + s * (x - 1) ** 2; };
+const lerp = (a, b, k) => a + (b - a) * k;
+function porClaves(claves, t, ini, curva = SUAVE) {
+  let v = ini;
+  for (const c of claves) {
+    if (t < c.t) break;
+    const k = (c.curva || curva)(clamp((t - c.t) / (c.dur || .001)));
+    v = Array.isArray(v) ? v.map((x, i) => lerp(x, c.v[i], k)) : lerp(v, c.v, k);
+    if (t < c.t + (c.dur || 0)) return v;
+    v = c.v;
+  }
+  return v;
+}
+
+const T = {};
+T.atencion = D('atención');
+T.tres = D('tres');
+T.chance = D('chance');
+T.las = D('las');
+T.manana = D('mañana');
+T.como = D('cómo');
+T.comprando = D('comprando');
+T.cinco = D('cinco', T.comprando);
+T.cincuenta = D('cincuenta');
+T.cien = D('cien');
+T.diez = D('diez');
+T.si = D('si', T.diez);
+T.resena = D('reseña');
+T.aprobada = D('aprobada');
+T.sin = D('sin', T.aprobada);
+T.amigos = D('amigos');
+T.invitaste = D('invitaste');
+T.mandales = D('mándales');
+T.whatsapp = D('whatsapp');
+T.domingo = D('domingo');
+T.siete = D('siete');
+T.vivo = D('vivo');
+T.tiktok = D('tiktok');
+T.entra = D('entra');
+T.electro = D('electroshopve');
+T.puede = D('puede');
+
+const K = 264 / 390, VISTA = 564 / K;
+const PH = { x: 138, y: 173 + 26 };
+const vista = $('#vista');
+for (const nombre of ['sorteo', 'conCuenta']) {
+  const L = LAYOUT[nombre];
+  const pg = document.createElement('div'); pg.className = 'pg'; pg.id = 'pg-' + nombre;
+  pg.innerHTML = `<div class="scroller"><img src="../assets/sorteo/${nombre}-pagina.webp" alt=""></div>` + L.fijos.map((f, i) => {
+    const [x, y, w, h] = f.caja, arriba = y < 300, top = arriba ? y : VISTA - (844 - y);
+    return `<img class="fijo" src="../assets/sorteo/${nombre}-fijo${i}.webp" alt="" style="left:${(x * K).toFixed(2)}px;top:${(top * K).toFixed(2)}px;width:${(w * K).toFixed(2)}px;height:${(h * K).toFixed(2)}px;border-radius:${arriba ? 0 : (h * K) / 2.6}px">`;
+  }).join('');
+  vista.insertBefore(pg, $('#dim'));
+}
+const centrar = (pag, card) => {
+  const L = LAYOUT[pag], [, y, , h] = L.tarjetas[card], arriba = L.fijos.some((f) => f.caja[1] < 300) ? 105 : 0;
+  return clamp(y + h / 2 - (arriba + (VISTA - arriba) / 2) + 10, 0, L.pageH - VISTA);
+};
+const enCam = (pag, [x, y, w, h], s) => [PH.x + x * K, PH.y + (y - s) * K, w * K, h * K];
+const zoomPara = (w, h) => { const z = Math.min(420 / w, 520 / h, 2.1); return z >= 1.52 ? Math.max(1.6, z) : 1; };
+
+const PAGINAS = [
+  { t: -1, p: 'sorteo' },
+  { t: T.invitaste - .15, p: 'conCuenta' },
+];
+const S = { sorteo: [], conCuenta: [] };
+const sc = (pag, t, v, dur = .75) => S[pag].push({ t, v, dur, curva: FRENO });
+const scrollEn = (pag, t) => porClaves(S[pag], t, centrar('sorteo', 'camino1'));
+
+const CENTRO = [270, 450], CAM = [];
+const cam = (t, z, f, dur = .7) => CAM.push({ t, dur, v: [z, f[0], f[1]] });
+const LIFTS = [], RINGS = [], CHIPS = [], TAPS = [], BRILLOS = [];
+function escena(pag, card, tLlega, tSale, { bajar = true, img = `${pag}-${card}` } = {}) {
+  const s = centrar(pag, card);
+  if (bajar) sc(pag, tLlega - .8, s, .75);
+  const r = enCam(pag, LAYOUT[pag].tarjetas[card], s), z = zoomPara(r[2], r[3]);
+  if (z > 1) cam(tLlega - .05, z, [r[0] + r[2] / 2, r[1] + r[3] / 2]);
+  LIFTS.push({ t0: tLlega + .2, t1: tSale, pag, card, img, s });
+  if (z > 1) cam(tSale, 1, CENTRO, .5);
+  return s;
+}
+const anillo = (t0, t1, pag, punto, s, pad = 4) => { const [x, y, w, h] = LAYOUT[pag].puntos[punto]; RINGS.push({ t0, t1, r: enCam(pag, [x - pad, y - pad, w + 2 * pad, h + 2 * pad], s) }); };
+const ficha = (t0, t1, pag, punto, s, texto) => { const [x, y, w] = LAYOUT[pag].puntos[punto]; CHIPS.push({ t0, t1, p: enCam(pag, [x + w / 2, y - 34, 0, 0], s), texto }); };
+const toque = (t, pag, punto, s) => { const [x, y, w, h] = LAYOUT[pag].puntos[punto]; TAPS.push({ t, p: enCam(pag, [x + w * .38, y + h / 2, 0, 0], s) }); };
+
+cam(-1, 1, CENTRO, .001);
+const s1 = escena('sorteo', 'camino1', T.comprando + .05, T.si - .2, { bajar: false });
+ficha(T.cinco - .05, T.si - .25, 'sorteo', 'b2', s1, '+2');
+ficha(T.cincuenta - .05, T.si - .25, 'sorteo', 'b5', s1, '+5');
+ficha(T.cien - .05, T.si - .25, 'sorteo', 'b10', s1, '+10');
+BRILLOS.push({ t: T.diez, lift: LIFTS.length - 1 });
+
+const s2 = escena('sorteo', 'camino2', T.resena - .15, T.sin - .2);
+anillo(T.aprobada - .05, T.sin - .25, 'sorteo', 'resena', s2);
+
+escena('sorteo', 'camino3', T.amigos - .15, T.invitaste - .25);
+
+const s4 = escena('conCuenta', 'amigos', T.mandales - .15, T.domingo - .35);
+anillo(T.mandales, T.whatsapp - .1, 'conCuenta', 'faltaActivar', s4);
+toque(T.whatsapp, 'conCuenta', 'recordar', s4);
+
+const AL_TEL = [.75, -.5];
+const linea = chispa.linea([
+  { t: 0, pose: 'señala', expresion: 'serio' },
+  { t: T.chance - .1, pose: 'celebra', expresion: 'alegre' },
+  { t: T.las - .1, pose: 'explica', expresion: 'serio' },
+  { t: T.como - .1, pose: 'hombros', expresion: 'sorpresa' },
+  { t: T.comprando - .1, pose: 'explica', expresion: 'alegre', mirar: AL_TEL },
+  { t: T.diez - .1, pose: 'celebra', expresion: 'risa', mirar: [0, 0] },
+  { t: T.si - .1, pose: 'ok', expresion: 'alegre', mirar: AL_TEL },
+  { t: T.sin - .1, pose: 'pulgar', expresion: 'alegre', mirar: AL_TEL },
+  { t: T.mandales - .1, pose: 'telefono', expresion: 'alegre', mirar: 'telefono' },
+  { t: T.domingo - .15, pose: 'presenta', expresion: 'orgulloso', mirar: [0, 0] },
+  { t: T.vivo - .1, pose: 'celebra', expresion: 'risa', mirar: [0, 0] },
+  { t: T.entra - .1, pose: 'brazos', expresion: 'orgulloso', mirar: [0, 0] },
+  { t: T.puede - .1, pose: 'saluda', expresion: 'alegre', mirar: [0, 0] },
+]);
+const labios = chispa.labios(VOZ);
+
+const GRANDE = [70, 548, 1], CHICO = [-6, 760, .5];
+const CHISPA = [
+  { t: -1, v: GRANDE, dur: .001 },
+  { t: T.comprando - .2, v: CHICO, dur: .5 },
+  { t: T.domingo - .25, v: GRANDE, dur: .55 },
+];
+const TEL = [
+  { t: -1, v: 900, dur: .001 },
+  { t: T.comprando - .25, v: 0, dur: .55, curva: FRENO },
+  { t: T.domingo - .3, v: 900, dur: .4, curva: SALE },
+];
+const SUBY = [
+  { t: -1, v: 540, dur: .001 },
+  { t: T.las - .15, v: 500, dur: .35 },
+  { t: T.comprando - .2, v: 704, dur: .4 },
+  { t: T.domingo - .25, v: 508, dur: .4 },
+];
+
+const VER = VOZ.palabras.map((p) => ({ ...p }));
+VER.forEach((p, i) => {
+  if (norm(p.w) === 'electroshopve') {
+    p.w = 'electroshopve.com/sorteo.';
+    for (let k = 1; k <= 4 && VER[i + k]; k++) VER[i + k].oculta = true;
+  }
+});
+const vis = VER.map((p, i) => i).filter((i) => !VER[i].oculta);
+const ventanas = []; let cur = [];
+vis.forEach((i, k) => {
+  cur.push(i);
+  if (/[.,:?!…]$/.test(VER[i].w) || cur.length >= 4 || k === vis.length - 1) { ventanas.push(cur); cur = []; }
+});
+function subtitulos(t) {
+  let wi = -1; vis.forEach((i) => { if (t >= VER[i].t0 - .02) wi = i; });
+  let fin = wi >= 0 ? VER[wi].t1 : 0; for (let k = wi + 1; k < VER.length && VER[k].oculta; k++) fin = VER[k].t1;
+  const ve = wi >= 0 && t < fin + .45; $('#pill').style.visibility = ve ? 'visible' : 'hidden'; if (!ve) return;
+  const v = ventanas.find((vs) => vs.includes(wi));
+  $('#pill').innerHTML = v.map((i) => `<span class="${i === wi ? 'on' : ''}">${VER[i].w.replace(/[.,:…]$/, '')}</span>`).join('');
+}
+
+const capa = $('#capa');
+LIFTS.forEach((l, i) => { const im = document.createElement('img'); im.className = 'lift'; im.id = 'lift' + i; im.src = `../assets/sorteo/${l.img}.webp`; capa.appendChild(im); });
+RINGS.forEach((r, i) => { const d = document.createElement('div'); d.className = 'ring'; d.id = 'ring' + i; capa.appendChild(d); });
+CHIPS.forEach((c, i) => { const d = document.createElement('div'); d.className = 'chip'; d.id = 'chip' + i; d.textContent = c.texto; capa.appendChild(d); });
+TAPS.forEach((c, i) => { capa.insertAdjacentHTML('beforeend', `<div class="rip" id="rip${i}"></div><div class="tap" id="tap${i}"></div>`); });
+BRILLOS.forEach((b, i) => { capa.insertAdjacentHTML('beforeend', `<div class="brillo" id="brillo${i}"><i></i></div>`); });
+
+let semilla = 17; const azar = () => ((semilla = (semilla * 16807) % 2147483647) / 2147483647);
+const COLORES = ['#2a63cd', '#1a3b7e', '#ffffff', '#aac1eb', '#7599de'];
+const RAFAGAS = [{ t: T.diez, x: 270, y: 270 }, { t: T.vivo, x: 270, y: 240 }, { t: T.puede, x: 270, y: 260 }].map((r) => ({
+  ...r, piezas: Array.from({ length: 44 }, () => ({ vx: (azar() - .5) * 520, vy: -260 - azar() * 350, rot: azar() * 720 - 360, c: COLORES[Math.floor(azar() * COLORES.length)], w: 6 + azar() * 6 })),
+}));
+$('#confeti').innerHTML = RAFAGAS.map((r, j) => r.piezas.map((p, i) => `<i id="cf${j}_${i}" style="background:${p.c};width:${p.w.toFixed(1)}px"></i>`).join('')).join('');
+
+const ver = (sel, t, a, b, desde = 16) => {
+  const el = $(sel);
+  const k = t < a ? 0 : t < b ? pop((t - a) / .38, 1.35) : 1 - clamp((t - b) / .22);
+  el.style.opacity = (t < a ? 0 : t < b ? clamp((t - a) / .14) : clamp(1 - (t - b) / .22)).toFixed(3);
+  el.style.transform = `translateY(${(desde * (1 - Math.min(1, k))).toFixed(1)}px) scale(${(.84 + .16 * k).toFixed(3)})`;
+};
+
+let ultimo = '';
+window.seek = (t) => {
+  const az = clamp((t - (T.como - .15)) / .45);
+  $('#bgBlue').style.clipPath = `circle(${(SUAVE(az) * 120).toFixed(1)}% at 50% 48%)`;
+
+  const [z, fx, fy] = porClaves(CAM, t, [1, CENTRO[0], CENTRO[1]]);
+  const dy = porClaves(TEL, t, 900);
+  $('#cam').style.transform = `translate(${(CENTRO[0] - z * fx).toFixed(2)}px, ${(CENTRO[1] - z * fy + dy).toFixed(2)}px) scale(${z.toFixed(4)})`;
+
+  let ip = 0; PAGINAS.forEach((p, i) => { if (t >= p.t) ip = i; });
+  document.querySelectorAll('.pg').forEach((pg) => { pg.style.opacity = 0; });
+  const P = PAGINAS[ip], prev = PAGINAS[ip - 1], kk = clamp((t - P.t) / .24);
+  const pgEl = $('#pg-' + P.p);
+  if (prev && kk < 1) { const pv = $('#pg-' + prev.p); pv.style.opacity = 1; pv.querySelector('.scroller').style.transform = `translateY(${(-scrollEn(prev.p, t) * K).toFixed(2)}px)`; }
+  pgEl.style.opacity = prev ? SUAVE(kk) : 1;
+  pgEl.querySelector('.scroller').style.transform = `translateY(${(-scrollEn(P.p, t) * K).toFixed(2)}px)`;
+
+  let luz = 0;
+  LIFTS.forEach((l, i) => {
+    const el = $('#lift' + i), on = clamp((t - l.t0) / .28) * (1 - clamp((t - l.t1) / .22));
+    el.style.opacity = on > 0 ? Math.min(1, on * 3).toFixed(3) : 0;
+    luz = Math.max(luz, on);
+    if (on <= 0) return;
+    const [x, y, w, h] = enCam(l.pag, LAYOUT[l.pag].tarjetas[l.card], l.s), k = pop((t - l.t0) / .42, 1.15), sube = Math.min(1, k);
+    Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px',
+      transform: `translateY(${(-5 * sube).toFixed(2)}px) scale(${(1 + .045 * k).toFixed(4)})`,
+      boxShadow: `0 ${(4 + 14 * sube).toFixed(1)}px ${(10 + 26 * sube).toFixed(1)}px rgba(0,0,0,${(.18 + .22 * sube).toFixed(2)}), 0 0 0 1px rgba(255,255,255,.6)` });
+  });
+  $('#dim').style.opacity = SUAVE(luz).toFixed(3);
+  RINGS.forEach((r, i) => {
+    const el = $('#ring' + i), on = t >= r.t0 && t < r.t1 + .2;
+    el.style.opacity = on ? (clamp((t - r.t0) / .15) * (1 - clamp((t - r.t1) / .2))).toFixed(3) : 0;
+    if (on) { const k = pop((t - r.t0) / .35) + .025 * Math.sin((t - r.t0) * 6.5); Object.assign(el.style, { left: r.r[0] + 'px', top: r.r[1] + 'px', width: r.r[2] + 'px', height: r.r[3] + 'px', transform: `scale(${k.toFixed(3)})` }); }
+  });
+  CHIPS.forEach((c, i) => {
+    const el = $('#chip' + i), on = t >= c.t0 && t < c.t1 + .2;
+    el.style.opacity = on ? (clamp((t - c.t0) / .12) * (1 - clamp((t - c.t1) / .2))).toFixed(3) : 0;
+    if (on) { const k = pop((t - c.t0) / .35, 2.0); Object.assign(el.style, { left: c.p[0] + 'px', top: c.p[1] + 'px', transform: `translate(-50%, -100%) scale(${k.toFixed(3)})` }); }
+  });
+  TAPS.forEach((c, i) => {
+    const el = $('#tap' + i), rp = $('#rip' + i), a = c.t - .38, on = t >= a && t < c.t + .52;
+    el.style.opacity = on ? (clamp((t - a) / .12) * (1 - clamp((t - c.t - .32) / .2))).toFixed(3) : 0;
+    if (on) { const k = FRENO(clamp((t - a) / .36)), x = c.p[0] + 34 * (1 - k), y = c.p[1] + 52 * (1 - k), aprieta = t > c.t && t < c.t + .16 ? .82 : 1;
+      Object.assign(el.style, { left: x + 'px', top: y + 'px', transform: `scale(${aprieta})` }); }
+    const kr = clamp((t - c.t) / .48); rp.style.opacity = t >= c.t && kr < 1 ? (1 - kr).toFixed(3) : 0;
+    Object.assign(rp.style, { left: c.p[0] + 'px', top: c.p[1] + 'px', transform: `scale(${(1 + 2.4 * FRENO(kr)).toFixed(3)})` });
+  });
+  BRILLOS.forEach((b, i) => {
+    const el = $('#brillo' + i), l = LIFTS[b.lift], kb = clamp((t - b.t) / .65);
+    el.style.opacity = t >= b.t && kb < 1 ? 1 : 0; if (t < b.t || kb >= 1) return;
+    const [x, y, w, h] = enCam(l.pag, LAYOUT[l.pag].tarjetas[l.card], l.s);
+    Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    el.firstChild.style.left = `${(-40 + 150 * SUAVE(kb)).toFixed(1)}%`;
+  });
+
+  const e = linea(t);
+  const p = VOZ.palabras.find((q) => t >= q.t0 - .03 && t < q.t1 + .05);
+  if (p) { const b = labios(t); Object.assign(e.boca, b, { sonrisa: Math.max(b.sonrisa, e.boca.sonrisa * .6) }); }
+  chispa.vida(e, t, { rms: p ? VOZ.rms[Math.floor(t * 30)] : null });
+  e.fondo = false;
+  const svg = chispa.rig(e); if (svg !== ultimo) { $('#chispa').innerHTML = svg; ultimo = svg; }
+  const [cx, cy, cs] = porClaves(CHISPA, t, GRANDE);
+  for (const id of ['#chispa', '#disc']) $(id).style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px) scale(${cs.toFixed(4)})`;
+
+  RAFAGAS.forEach((r, j) => {
+    const dt = t - r.t;
+    r.piezas.forEach((q, i) => {
+      const el = $(`#cf${j}_${i}`);
+      if (dt < 0 || dt > 1.6) { el.style.opacity = 0; return; }
+      const x = r.x + q.vx * dt, y = r.y + q.vy * dt + 620 * dt * dt;
+      Object.assign(el.style, { opacity: (1 - clamp((dt - 1.1) / .5)).toFixed(3), transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(q.rot * dt).toFixed(0)}deg)` });
+    });
+  });
+
+  {
+    const el = $('#heroA');
+    const out = clamp((t - (T.las - .22)) / .22);
+    el.style.opacity = (1 - out).toFixed(3);
+    const pulse = 1 + .012 * Math.sin(t * 4.2);
+    el.style.transform = `translateY(${(-18 * out).toFixed(1)}px) scale(${(pulse * (1 - .05 * out)).toFixed(3)})`;
+  }
+  ver('#cierreCard', t, T.las - .1, T.como - .2, 22);
+  ver('#comoQ', t, T.como - .08, T.comprando - .2, 20);
+  ver('#comprasT', t, T.comprando + .05, T.si - .2);
+  ver('#resenaT', t, T.si, T.sin - .2);
+  ver('#amigosT', t, T.sin, T.invitaste - .2);
+  ver('#recordarT', t, T.invitaste, T.domingo - .3);
+  ver('#liveCard', t, T.domingo - .12, T.entra - .22, 24);
+  ver('#ctaCard', t, T.entra - .1, 999, 20);
+
+  $('#sub').style.top = porClaves(SUBY, t, 540).toFixed(1) + 'px';
+  subtitulos(t);
+};
+window.ready = Promise.all([
+  document.fonts.load('600 18px Poppins'),
+  document.fonts.load('700 22px Poppins'),
+  document.fonts.load('800 54px Poppins'),
+  document.fonts.load('500 14px Inter'),
+  document.fonts.load('600 14px Inter'),
+  document.fonts.load('700 14px Inter'),
+  document.fonts.ready,
+  ...Array.from(document.images).map((i) => (i.complete ? 1 : new Promise((r) => { i.onload = r; i.onerror = r; }))),
+]).then(() => { window.seek(0); return true; });
+</script>
+</body></html>

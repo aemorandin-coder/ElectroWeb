@@ -118,6 +118,15 @@ Las fechas son de 2026. Los MP4 los tiene Andrés; aquí quedan las fuentes.
 - El guion está en `guiones/sorteo-amigos-y-compras.md`: unos 55 s, 9 bloques, las 9 capturas y las poses de Chispa 3.1.
 - **Se graba después de subir rc.111**, que trae la regla nueva de las compras ($5 → 2, $50 → 5, el producto estrella +10 y las reseñas +1). Antes, la tienda dice "1 boleto por compra".
 
+## "Faltan 3 días — ¡Aún tienes chance!" (sorteo PS4, 17/12, G-80)
+- **Dirección visual elegida (Propuesta A · PlayStation Studio):** se presentaron 3 variantes reales en maqueta antes de renderizar; el equipo eligió la A (azul noche cinematográfico con luz radial de marca, producto protagonista con bordes fundidos y tarjetas Double-Bezel limpias).
+- **Correcciones aprendidas y documentadas** (`.claude/skills/videos-con-capturas/SKILL.md`, `01-reglas-de-marca.md`, `06-piezas-y-medidas.md` y regla global de diseño):
+  - cero pills amarillos y cero carnaval de colores;
+  - jerarquía estricta de 3 niveles en una sola familia sans-serif;
+  - logos oficiales a color y centrados para TikTok e Instagram;
+  - **píldoras siempre de colores sólidos opacos** (nunca translúcidas ni lavadas sobre azul: `#dc2626` rojo sólido con blanco para `SORTEO EN VIVO` / `Últimas horas`, `#2a63cd` azul sólido o `#ffffff` blanco sólido).
+- **Producción:** voz Diego (`eleven_v4`, `chispa-sorteo-3-dias.mp3`), SFX sincronizados (`sonido-sorteo-3-dias.py`), capturas 4x con spotlight, `cierre.mp4` unido y masterizado a `-14 LUFS` (`50,9 s`, 1080p + 720p + portada `portada-sorteo-3-dias.png` + descripciones en `guiones/sorteo-3-dias.md`).
+
 ## Ideas pendientes (Andrés no las ha pedido todavía)
 - Plantilla de historias "Domingo de web".
 - Calendario de contenido de dos semanas.

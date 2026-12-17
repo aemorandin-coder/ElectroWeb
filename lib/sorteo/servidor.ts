@@ -2,7 +2,7 @@
 // Las reglas están en reglas.ts (puras). Solo servidor.
 
 import { cache } from 'react';
-import type { Sorteo } from '@prisma/client';
+import type { Prisma, Sorteo } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import {
   boletosPorInvitar, codigoDeBoleto, codigoNuevo, comprasConBoleto, correoTapado, esCodigoSorteo, faltanParaProximo, huellaDe, nombreCorto,
@@ -421,7 +421,167 @@ export async function efectoDelCambio(actual: Sorteo, nuevo: Sorteo): Promise<Ef
   return { boletosAntes: antes.boletos.length, boletosDespues: despues.boletos.length, pierden, ganan };
 }
 
-/** Sortea una sola vez, cuando ya cerró: congela la lista (su huella) y guarda el ganador */
+/** G-80: origen limpio para mostrar en vivo en pantalla (sin números de orden ni montos privados) */
+export function origenLimpioDe(detalle: string | null | undefined): string {
+  const t = (detalle ?? '').toLowerCase();
+  if (t.includes('producto estrella')) return 'Producto estrella';
+  if (t.includes('reseña') || t.includes('resena')) return 'Reseña aprobada';
+  if (t.includes('invitó') || t.includes('amigos')) return 'Invitó a 2 amigos';
+  return 'Compra en Electro Shop';
+}
+
+/** G-80: tipo del boleto según su detalle, para dibujar el Boleto Épico ganador */
+export function tipoDeDetalle(detalle: string | null | undefined): 'compra' | 'estrella' | 'resena' | 'amigos' {
+  const t = (detalle ?? '').toLowerCase();
+  if (t.includes('producto estrella')) return 'estrella';
+  if (t.includes('reseña') || t.includes('resena')) return 'resena';
+  if (t.includes('invitó') || t.includes('amigos')) return 'amigos';
+  return 'compra';
+}
+
+export interface BoletoCongelado {
+  n: number;
+  codigo: string;
+  correoTapado: string;
+  userId: string;
+  detalle: string;
+}
+
+export interface ActaCongelada {
+  version: 1;
+  sorteoId: string;
+  titulo: string;
+  premio: string;
+  sorteadoAt: string;
+  totalBoletos: number;
+  huellaLista: string;
+  ganadorIndice: number;
+  ganadorCodigo: string;
+  ganadorTapado: string;
+  ganadorOrigen: string;
+  boletos: BoletoCongelado[];
+}
+
+export interface EstadoPrevioSorteo {
+  ordenesPendientes: number;
+  resenasPendientes: number;
+  participantesConAviso: number;
+  totalBoletos: number;
+  totalParticipantes: number;
+  cerrado: boolean;
+  sorteado: boolean;
+  horaLive: string;
+}
+
+/** G-80: semáforo previo al sorteo (solo admin): órdenes del período sin marcar PAID, reseñas sin aprobar y avisos */
+export async function estadoPrevioAlSorteo(sorteo: Sorteo): Promise<EstadoPrevioSorteo> {
+  const [ordenesPendientes, resenasPendientes, resumen] = await Promise.all([
+    prisma.order.count({
+      where: {
+        createdAt: { gte: sorteo.desde, lte: sorteo.hasta },
+        paymentStatus: { not: 'PAID' },
+        status: { notIn: [...ESTADOS_QUE_NO_CUENTAN] },
+        user: { role: 'USER' },
+      },
+    }),
+    sorteo.boletosPorResena > 0
+      ? prisma.review.count({
+          where: {
+            createdAt: { gte: sorteo.desde, lte: sorteo.hasta },
+            isApproved: false,
+            rejectedAt: null,
+            user: { role: 'USER' },
+          },
+        })
+      : Promise.resolve(0),
+    resumenDelSorteo(sorteo),
+  ]);
+  return {
+    ordenesPendientes,
+    resenasPendientes,
+    participantesConAviso: resumen.participantes.filter((p) => Boolean(p.aviso)).length,
+    totalBoletos: resumen.boletos.length,
+    totalParticipantes: resumen.participantes.length,
+    cerrado: new Date() > sorteo.hasta,
+    sorteado: Boolean(sorteo.sorteadoAt),
+    horaLive: sorteo.horaLive ?? '',
+  };
+}
+
+export interface BoletoMuestraEnVivo {
+  codigo: string;
+  correoTapado: string;
+  tipo: 'compra' | 'estrella' | 'resena' | 'amigos';
+}
+
+export interface DatosEnVivoPublicos {
+  sorteoId: string;
+  estado: 'abierto' | 'espera' | 'sorteado';
+  titulo: string;
+  premio: string;
+  nombreCorto: string | null;
+  imagen: string | null;
+  desde: string;
+  hasta: string;
+  resultadoEl: string;
+  horaLive: string | null;
+  totalBoletos: number;
+  totalParticipantes: number;
+  muestraBoletos: BoletoMuestraEnVivo[];
+  ganador: {
+    codigo: string;
+    correoTapado: string;
+    origenLimpio: string;
+    tipo: 'compra' | 'estrella' | 'resena' | 'amigos';
+    boletos: number;
+    huellaCorta: string;
+    sorteadoAt: string;
+  } | null;
+}
+
+/** G-80: datos públicos estrictamente filtrados para /sorteo y el Escenario En Vivo (cero correos completos ni montos) */
+export async function datosEnVivoPublicos(sorteo: Sorteo): Promise<DatosEnVivoPublicos> {
+  const ahora = new Date();
+  const cerrado = ahora > sorteo.hasta;
+  const estado: DatosEnVivoPublicos['estado'] = sorteo.sorteadoAt ? 'sorteado' : cerrado ? 'espera' : 'abierto';
+  const imagen = sorteo.imagen && sorteo.imagen.startsWith('/') && !sorteo.imagen.startsWith('//') ? sorteo.imagen : null;
+  const resumen = await resumenDelSorteo(sorteo);
+
+  // Mezcla determinista por código para poblar la tómbola visual sin exponer orden de compra ni datos privados
+  const muestraBoletos: BoletoMuestraEnVivo[] = [...resumen.boletos]
+    .sort((a, b) => a.codigo.localeCompare(b.codigo))
+    .slice(0, 80)
+    .map((b) => ({ codigo: b.codigo, correoTapado: correoTapado(b.email), tipo: tipoDeDetalle(b.detalle) }));
+
+  return {
+    sorteoId: sorteo.id,
+    estado,
+    titulo: sorteo.titulo,
+    premio: sorteo.premio,
+    nombreCorto: sorteo.nombreCorto?.trim() || null,
+    imagen,
+    desde: sorteo.desde.toISOString(),
+    hasta: sorteo.hasta.toISOString(),
+    resultadoEl: sorteo.resultadoEl.toISOString(),
+    horaLive: sorteo.horaLive?.trim() || null,
+    totalBoletos: sorteo.boletosAlSortear ?? resumen.boletos.length,
+    totalParticipantes: resumen.participantes.length,
+    muestraBoletos,
+    ganador: sorteo.sorteadoAt && sorteo.ganadorEmail
+      ? {
+          codigo: sorteo.ganadorCodigo ?? '---',
+          correoTapado: correoTapado(sorteo.ganadorEmail),
+          origenLimpio: origenLimpioDe(sorteo.ganadorDetalle),
+          tipo: tipoDeDetalle(sorteo.ganadorDetalle),
+          boletos: sorteo.boletosAlSortear ?? resumen.boletos.length,
+          huellaCorta: (sorteo.huellaLista ?? '').slice(0, 16),
+          sorteadoAt: sorteo.sorteadoAt.toISOString(),
+        }
+      : null,
+  };
+}
+
+/** Sortea una sola vez, cuando ya cerró: congela la lista (su huella y su acta en BD) y guarda el ganador */
 export async function sortearAhora(sorteoId: string): Promise<{ ok: true; sorteo: Sorteo } | { ok: false; error: string }> {
   const sorteo = await prisma.sorteo.findUnique({ where: { id: sorteoId } });
   if (!sorteo) return { ok: false, error: 'No existe ese sorteo' };
@@ -430,17 +590,40 @@ export async function sortearAhora(sorteoId: string): Promise<{ ok: true; sorteo
   const { boletos } = await resumenDelSorteo(sorteo);
   const resultado = sortear(boletos);
   if (!resultado) return { ok: false, error: 'No hay boletos para sortear' };
+  const ahora = new Date();
+  const huella = huellaDe(boletos);
+  const acta: ActaCongelada = {
+    version: 1,
+    sorteoId: sorteo.id,
+    titulo: sorteo.titulo,
+    premio: sorteo.premio,
+    sorteadoAt: ahora.toISOString(),
+    totalBoletos: boletos.length,
+    huellaLista: huella,
+    ganadorIndice: resultado.indice,
+    ganadorCodigo: resultado.boleto.codigo,
+    ganadorTapado: correoTapado(resultado.boleto.email),
+    ganadorOrigen: origenLimpioDe(resultado.boleto.detalle),
+    boletos: boletos.map((b, idx) => ({
+      n: idx + 1,
+      codigo: b.codigo,
+      correoTapado: correoTapado(b.email),
+      userId: b.userId,
+      detalle: b.detalle,
+    })),
+  };
   // Solo si nadie sorteó a la vez (la condición va en la misma escritura)
   const hecho = await prisma.sorteo.updateMany({
     where: { id: sorteo.id, sorteadoAt: null },
     data: {
-      sorteadoAt: new Date(),
+      sorteadoAt: ahora,
       ganadorUserId: resultado.boleto.userId,
       ganadorEmail: resultado.boleto.email,
       ganadorDetalle: `Boleto ${resultado.indice + 1} de ${boletos.length}: ${resultado.boleto.detalle}`,
       ganadorCodigo: resultado.boleto.codigo,
       boletosAlSortear: boletos.length,
-      huellaLista: huellaDe(boletos),
+      huellaLista: huella,
+      actaLista: acta as unknown as Prisma.InputJsonValue,
     },
   });
   if (hecho.count === 0) return { ok: false, error: 'Este sorteo ya se hizo' };

@@ -8,13 +8,14 @@
 // hace falta y "Publicar la entrega"; publicada, su foto, su nombre, hasta cuándo sale en la bandera, "Cambiar" y "Quitar
 // de la tienda" (por si la persona cambia de idea).
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'react-hot-toast';
 import Image from 'next/image';
+import Link from 'next/link';
 import Ayuda from '@/components/admin/Ayuda';
 import {
-  IconoBillete, IconoCalendario, IconoCamaraFotos, IconoCheck, IconoClientes, IconoCopiar, IconoCorreo, IconoCupon, IconoEditar,
-  IconoInterruptorApagado, IconoInterruptorEncendido, IconoLista, IconoOcultar, IconoPremio, IconoRegalo, IconoReloj, IconoVentas,
+  IconoBillete, IconoCalendario, IconoCamaraFotos, IconoCheck, IconoClientes, IconoCopiar, IconoCorreo, IconoCupon, IconoDescargar, IconoEditar,
+  IconoEnVivo, IconoInterruptorApagado, IconoInterruptorEncendido, IconoLista, IconoOcultar, IconoPremio, IconoRegalo, IconoReloj, IconoVentas,
   IconoVer, IconoVerificado, IconoVideo, type IconType,
 } from '@/components/iconos';
 import { diaLargo } from '@/components/sorteo/PremioSorteo';
@@ -25,6 +26,8 @@ import {
 } from '@/lib/admin-ui';
 import { formatUSD } from '@/lib/currency';
 import { banderaHasta, nombreConCiudad } from '@/lib/sorteo/entrega';
+import { horaLiveTexto } from '@/lib/sorteo/esquema';
+import type { EstadoPrevioSorteo } from '@/lib/sorteo/servidor';
 import { leerYoutube } from '@/lib/youtube';
 import EstrellasDelSorteo from './EstrellasDelSorteo';
 import { diaMes, estadoDe, type Datos, type EntregaPanel } from './tipos';
@@ -41,9 +44,25 @@ export default function TableroSorteo({ datos, onEditar, onNuevo, onEntrega, onR
 }) {
   const { confirm } = useConfirm();
   const [ocupado, setOcupado] = useState(false);
+  const [previo, setPrevio] = useState<EstadoPrevioSorteo | null>(null);
   // "Hoy" se fija al abrir el tablero (se vuelve a leer al recargar)
   const [ahora] = useState(() => Date.now());
   const s = datos.sorteo;
+  const sorteoId = s?.id ?? null;
+  const yaSorteado = Boolean(s?.sorteadoAt);
+
+  useEffect(() => {
+    if (!sorteoId || yaSorteado) return;
+    let vivo = true;
+    fetch('/api/admin/sorteo/previo', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: EstadoPrevioSorteo | null) => {
+        if (vivo && d && typeof d.ordenesPendientes === 'number') setPrevio(d);
+      })
+      .catch(() => undefined);
+    return () => { vivo = false; };
+  }, [sorteoId, yaSorteado]);
+
   if (!s) return null;
   const n = datos.numeros ?? { boletos: 0, participantes: 0, ventasUSD: 0, margenUSD: 0 };
   const participantes = datos.participantes ?? [];
@@ -156,7 +175,9 @@ export default function TableroSorteo({ datos, onEditar, onNuevo, onEntrega, onR
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => void copiarEnlace()} className={`${adminSecondaryButton} h-9 px-3`}><IconoCopiar className="h-4 w-4" aria-hidden="true" /> Copiar enlace</button>
-          <a href="/sorteo" target="_blank" rel="noopener noreferrer" className={`${adminSecondaryButton} h-9 px-3`}><IconoVer className="h-4 w-4" aria-hidden="true" /> Ver en la tienda</a>
+          <a href="/sorteo" target="_blank" rel="noopener noreferrer" className={`${adminSecondaryButton} h-9 px-3`}>
+            {sorteado ? <><IconoVer className="h-4 w-4" aria-hidden="true" /> Ver en la tienda</> : <><IconoEnVivo className="h-4 w-4" aria-hidden="true" /> Escenario En Vivo</>}
+          </a>
           {!sorteado && <button type="button" onClick={onEditar} className={`${adminSecondaryButton} h-9 px-3`}><IconoEditar className="h-4 w-4" aria-hidden="true" /> Cambiar</button>}
           {!sorteado && (
             s.activo
@@ -180,7 +201,10 @@ export default function TableroSorteo({ datos, onEditar, onNuevo, onEntrega, onR
         <div className="mt-3 flex justify-between gap-2 text-xs text-muted">
           <span><strong className="font-semibold text-ink">{diaMes(s.desde)}</strong> empieza</span>
           <span className="text-center"><strong className="font-semibold text-ink">{diaMes(s.hasta)}</strong> última compra</span>
-          <span className="text-right"><strong className="font-semibold text-ink">{diaMes(s.resultadoEl)}</strong> resultado</span>
+          <span className="text-right">
+            <strong className="font-semibold text-ink">{diaMes(s.resultadoEl)}</strong> resultado
+            {horaLiveTexto(s.horaLive) ? ` · ${horaLiveTexto(s.horaLive)}` : ''}
+          </span>
         </div>
       </div>
 
@@ -209,20 +233,56 @@ export default function TableroSorteo({ datos, onEditar, onNuevo, onEntrega, onR
       {/* C-297: el producto estrella de cada semana, mientras está abierto */}
       {!sorteado && !s.cerrado && <EstrellasDelSorteo />}
 
-      {/* Cuando cierra: sortear en 3 pasos */}
+      {/* Cuando cierra: sortear en 3 pasos (G-80: Semáforo Pre-Sorteo + acceso al Escenario En Vivo en /sorteo) */}
       {!sorteado && s.cerrado && (
         <section aria-labelledby="sorteo-sortear" className={adminCard}>
           <h3 id="sorteo-sortear" className="text-base font-semibold text-ink">Ya cerró: falta sortear</h3>
           <ol className="mt-3 grid gap-3 lg:grid-cols-3">
-            <PasoSortear icono={IconoLista} titulo="1. Revisa" detalle={conAviso > 0 ? `${conAviso} ${conAviso === 1 ? 'participante tiene' : 'participantes tienen'} amigos que no cuentan.` : 'Nadie tiene avisos.'}>
-              {conAviso > 0 && <a href="#sorteo-participantes" className="text-sm font-semibold text-brand-500 hover:underline">Ver la lista</a>}
+            <PasoSortear
+              icono={IconoLista}
+              titulo="1. Revisa antes del Live"
+              detalle={
+                previo && (previo.ordenesPendientes > 0 || previo.resenasPendientes > 0 || conAviso > 0)
+                  ? 'Revisa pagos pendientes, reseñas sin aprobar y avisos antes de girar la tómbola.'
+                  : 'Pagos, reseñas y participantes revisados.'
+              }
+            >
+              <ul className="space-y-1 text-xs text-ink-soft">
+                <li>
+                  Órdenes sin confirmar:{' '}
+                  {previo ? (
+                    previo.ordenesPendientes > 0
+                      ? <Link href="/admin/orders" className="font-semibold text-brand-600 hover:underline">{previo.ordenesPendientes} por revisar</Link>
+                      : <span className="font-semibold text-success-strong">0 (listo)</span>
+                  ) : '…'}
+                </li>
+                <li>
+                  Reseñas pendientes:{' '}
+                  {previo ? (
+                    previo.resenasPendientes > 0
+                      ? <Link href="/admin/reviews" className="font-semibold text-brand-600 hover:underline">{previo.resenasPendientes} por aprobar</Link>
+                      : <span className="font-semibold text-success-strong">0 (listo)</span>
+                  ) : '…'}
+                </li>
+                <li>
+                  Avisos de invitados:{' '}
+                  {conAviso > 0
+                    ? <a href="#sorteo-participantes" className="font-semibold text-brand-600 hover:underline">{conAviso} en la lista</a>
+                    : <span className="font-semibold text-success-strong">0 (listo)</span>}
+                </li>
+              </ul>
             </PasoSortear>
-            <PasoSortear icono={IconoPremio} titulo="2. Sortea" detalle={`Una sola vez, entre los ${n.boletos} boletos.`} fuerte>
-              <button type="button" onClick={() => void sortear()} disabled={ocupado || n.boletos === 0} className={`${adminPrimaryButton} h-9 px-3`}>
-                <IconoPremio className="h-4 w-4" aria-hidden="true" /> Sortear ahora
-              </button>
+            <PasoSortear icono={IconoEnVivo} titulo="2. Sortea en vivo" detalle={`Recomendado: usa el Escenario En Vivo en /sorteo (no expone el panel). Entre ${n.boletos} boletos.`} fuerte>
+              <div className="flex flex-wrap gap-2">
+                <a href="/sorteo" target="_blank" rel="noopener noreferrer" className={`${adminPrimaryButton} h-9 px-3`}>
+                  <IconoEnVivo className="h-4 w-4" aria-hidden="true" /> Escenario En Vivo
+                </a>
+                <button type="button" onClick={() => void sortear()} disabled={ocupado || n.boletos === 0} className={`${adminSecondaryButton} h-9 px-3`}>
+                  <IconoPremio className="h-4 w-4" aria-hidden="true" /> Sortear aquí
+                </button>
+              </div>
             </PasoSortear>
-            <PasoSortear icono={IconoCorreo} titulo="3. Le llega el correo" detalle="Al ganador le llega solo, y a los demás el resultado. Tú coordinas la entrega." />
+            <PasoSortear icono={IconoCorreo} titulo="3. Acta y correos" detalle="Se congela el acta verificable SHA-256, se publica al instante y salen los correos." />
           </ol>
         </section>
       )}
@@ -247,6 +307,12 @@ export default function TableroSorteo({ datos, onEditar, onNuevo, onEntrega, onR
                     <IconoCorreo className="h-4 w-4" aria-hidden="true" /> Escribirle para la entrega
                   </a>
                 )}
+                <a href="/api/admin/sorteo/acta?formato=csv" className={`${adminSecondaryButton} h-9 px-3`}>
+                  <IconoDescargar className="h-4 w-4" aria-hidden="true" /> Acta pública (CSV)
+                </a>
+                <a href="/api/admin/sorteo/acta?formato=completo" className={`${adminSecondaryButton} h-9 px-3`}>
+                  <IconoVerificado className="h-4 w-4" aria-hidden="true" /> Acta SHA-256 (.json)
+                </a>
                 <button type="button" onClick={onNuevo} className={`${adminSecondaryButton} h-9 px-3`}><IconoRegalo className="h-4 w-4" aria-hidden="true" /> Sorteo nuevo con estos datos</button>
               </div>
             </div>

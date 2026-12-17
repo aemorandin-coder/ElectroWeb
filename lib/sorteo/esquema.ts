@@ -8,6 +8,24 @@ export const inicioDelDia = (dia: string) => new Date(`${dia}T00:00:00-04:00`);
 export const finDelDia = (dia: string) => new Date(`${dia}T23:59:59.999-04:00`);
 export const diaDe = (fecha: Date) => new Date(fecha.getTime() - 4 * 3600 * 1000).toISOString().slice(0, 10);
 
+export const HORA_LIVE_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** "19:30" → "7:30 p. m." (hora Venezuela), o null si no tiene hora configurada */
+export function horaLiveTexto(hora: string | null | undefined): string | null {
+  if (!hora || !HORA_LIVE_RE.test(hora.trim())) return null;
+  const [h, m] = hora.trim().split(':').map(Number);
+  const ampm = h >= 12 ? 'p. m.' : 'a. m.';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
+}
+
+/** Instante exacto del sorteo en vivo en Venezuela (UTC-4), o las 19:30 por defecto si no tiene hora */
+export function instanteLive(resultadoEl: Date, hora: string | null | undefined): Date {
+  const dia = diaDe(resultadoEl);
+  const hhmm = hora && HORA_LIVE_RE.test(hora.trim()) ? hora.trim() : '19:30';
+  return new Date(`${dia}T${hhmm}:00-04:00`);
+}
+
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Elige un día');
 
 export const esquemaSorteo = z.object({
@@ -32,6 +50,7 @@ export const esquemaSorteo = z.object({
   desde: dia,
   hasta: dia,
   resultadoEl: dia,
+  horaLive: z.string().trim().refine((v) => v === '' || HORA_LIVE_RE.test(v), 'Escribe una hora válida (HH:MM)').optional(),
   activo: z.boolean(),
 }).refine((d) => d.hasta >= d.desde, { path: ['hasta'], message: 'El cierre no puede ser antes del inicio' })
   .refine((d) => d.resultadoEl >= d.hasta, { path: ['resultadoEl'], message: 'El resultado va el día del cierre o después' })

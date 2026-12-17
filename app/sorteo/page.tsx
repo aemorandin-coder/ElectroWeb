@@ -15,15 +15,18 @@ import Link from 'next/link';
 import { getServerSession } from 'next-auth';
 import Footer from '@/components/Footer';
 import AsiFunciona from '@/components/onboarding/AsiFunciona';
-import { IconoRegalo } from '@/components/iconos';
+import { IconoCupon, IconoPremio, IconoRegalo } from '@/components/iconos';
 import PublicHeader from '@/components/public/PublicHeader';
 import ComoParticipar from '@/components/sorteo/ComoParticipar';
+import EscenarioEnVivo from '@/components/sorteo/EscenarioEnVivo';
+import { BoletosDelSorteo } from '@/components/sorteo/MisBoletos';
 import PreguntasSorteo from '@/components/sorteo/PreguntasSorteo';
 import ProductoEstrella from '@/components/sorteo/ProductoEstrella';
 import GanadorSorteo from '@/components/sorteo/GanadorSorteo';
 import PremioSorteo, { diaLargo } from '@/components/sorteo/PremioSorteo';
 import Container from '@/components/ui/Container';
 import { authOptions } from '@/lib/auth';
+import { isAuthorized } from '@/lib/auth-helpers';
 import { formatUSD } from '@/lib/currency';
 import { ganadorPublico, misBoletosPublicos, sorteoParaBoletos } from '@/lib/dto/sorteo';
 import { compartirPagina } from '@/lib/og/datos';
@@ -33,7 +36,7 @@ import { getPublicSettings } from '@/lib/site-settings';
 import { boletosPorMonto, boletosTexto, reglaDe, reglaLarga } from '@/lib/sorteo/escala';
 import { estrellaPublica } from '@/lib/sorteo/estrella';
 import { avisoDeMarcas, leerQueTrae } from '@/lib/sorteo/premio';
-import { boletosDeCliente, esInvitacionVigente, getSorteoVigente } from '@/lib/sorteo/servidor';
+import { boletosDeCliente, datosEnVivoPublicos, esInvitacionVigente, getSorteoVigente } from '@/lib/sorteo/servidor';
 
 export const dynamic = 'force-dynamic';
 
@@ -76,11 +79,18 @@ export default async function SorteoPage({ searchParams }: { searchParams: Promi
   const monto = Number(sorteo.compraMinimaUSD);
   const minimo = Number.isInteger(monto) ? `$${monto}` : formatUSD(monto);
   const cerrado = new Date() > sorteo.hasta;
-  const boletos = session?.user?.id && !cerrado ? await boletosDeCliente(sorteo, session.user.id) : null;
+  const esAdmin = isAuthorized(session, 'MANAGE_CONTENT');
+  // G-80: los boletos del cliente se siguen mostrando después del cierre para que compare sus códigos en el Live
+  const [boletos, enVivo] = await Promise.all([
+    session?.user?.id ? boletosDeCliente(sorteo, session.user.id) : Promise.resolve(null),
+    datosEnVivoPublicos(sorteo),
+  ]);
   // C-263 (el equipo eligió el enlace corto, 15/11): /s/<código>, que lleva a /sorteo?invita=<código> (app/s/[codigo])
   const enlace = boletos ? `${siteUrl()}${boletos.enlaceCorto}` : null;
   const mis = boletos ? misBoletosPublicos(sorteo, boletos, siteUrl()) : null;
+  const sorteoDibujo = sorteoParaBoletos(sorteo);
   const marcas = avisoDeMarcas(sorteo.premio, sorteo.nombreCorto);
+  const miBoletoGanador = Boolean(sorteo.ganadorCodigo && mis?.boletos.some((b) => b.codigo === sorteo.ganadorCodigo));
   // C-255: si ya activó su correo se lee de la base (la sesión lo guarda desde que entró y no se entera si lo activó en otro
   // navegador, como el del correo en el teléfono)
   const usuario = session?.user?.id && !cerrado
@@ -111,6 +121,36 @@ export default async function SorteoPage({ searchParams }: { searchParams: Promi
             titulo={sorteo.titulo} premio={sorteo.premio} imagen={sorteo.imagen} resultadoEl={sorteo.resultadoEl} sorteadoAt={sorteo.sorteadoAt}
             incluye={leerQueTrae(sorteo.incluye)} lema={sorteo.lema} nombreCorto={sorteo.nombreCorto} participar={!cerrado}
           />
+        )}
+
+        {/* G-80: Escenario En Vivo (anuncio del Live si está abierto, Sala de Espera al cerrar, Pantalla Completa para el equipo) */}
+        <EscenarioEnVivo inicial={enVivo} esAdmin={esAdmin} sorteoDibujo={sorteoDibujo} />
+
+        {/* G-80: una vez cerrado, quien entró con su cuenta sigue viendo sus códigos aquí para seguir el Live */}
+        {cerrado && mis && mis.boletos.length > 0 && (
+          <Container className="pt-8">
+            <section id="tus-boletos" aria-labelledby="tus-boletos-cerrado" className="rounded-2xl border border-line bg-white p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="tus-boletos-cerrado" className="flex items-center gap-2 text-lg font-bold text-ink">
+                  <IconoCupon className="h-5 w-5 text-brand-500" aria-hidden="true" />
+                  Tus boletos en este sorteo ({mis.boletos.length})
+                </h2>
+                {miBoletoGanador && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-success-strong px-3 py-1 text-xs font-bold text-white">
+                    <IconoPremio className="h-4 w-4" aria-hidden="true" /> ¡Tu boleto ganó!
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-sm text-ink-soft">
+                {miBoletoGanador
+                  ? `Tu código ${sorteo.ganadorCodigo} resultó ganador. Revisa el correo de tu cuenta para coordinar la entrega.`
+                  : 'Ten tus códigos a la mano para comparar durante la transmisión en vivo.'}
+              </p>
+              <div className="max-w-xl">
+                <BoletosDelSorteo datos={mis} flyer={false} />
+              </div>
+            </section>
+          </Container>
         )}
 
         {!cerrado && (
@@ -162,7 +202,7 @@ export default async function SorteoPage({ searchParams }: { searchParams: Promi
               )}
               <li>Invitando amigos: cada 2 amigos que se registren con tu enlace, con su teléfono, y activen su cuenta desde el correo te dan 1 boleto, hasta {sorteo.topeInvitar}. Cada persona cuenta una sola vez: si se registra con el enlace de dos participantes, cuenta para quien la invitó primero.</li>
               <li>No se vende ningún boleto. Participar no cuesta nada aparte de lo que decidas comprar.</li>
-              <li>El ganador se elige al azar entre todos los boletos: cada boleto es una oportunidad. Se publica en esta página con el correo tapado y se le escribe al correo de su cuenta. Solo si la persona lo acepta, se publican también su nombre, su foto y el video de la entrega.</li>
+              <li>El ganador se elige al azar entre todos los boletos: cada boleto es una oportunidad. Se publica en esta página con el correo tapado y se le escribe al correo de su cuenta. El ganador tiene 72 horas desde el envío del correo para responder y validar su identidad (cédula y residencia en Venezuela); si no responde en ese plazo, se deja constancia pública y se realiza un nuevo sorteo. Solo si la persona lo acepta, se publican también su nombre, su foto y el video de la entrega.</li>
               <li>El premio es una {sorteo.premio}. Se entrega en la tienda en Guanare o se envía sin costo por ZOOM a cualquier estado. No se cambia por dinero.</li>
               <li>Los correos de los participantes se usan solo para el sorteo y no se publican completos.</li>
               <li>{marcas}</li>

@@ -8,7 +8,7 @@ import { prisma } from '@/lib/prisma';
 import { revalidateStorefront } from '@/lib/revalidate-storefront';
 import { z } from '@/lib/zod';
 import { diaDe, erroresPorCampo, esquemaSorteo, finDelDia, inicioDelDia } from '@/lib/sorteo/esquema';
-import { MARGEN_ESTIMADO, resumenDelSorteo } from '@/lib/sorteo/servidor';
+import { contarParticipantesConBoleto, MARGEN_ESTIMADO, resumenDelSorteo } from '@/lib/sorteo/servidor';
 import { safeHotAdLink } from '@/lib/hot-ad';
 import { Prisma, type Sorteo } from '@prisma/client';
 import { leerQueTrae } from '@/lib/sorteo/premio';
@@ -44,7 +44,7 @@ export async function GET() {
     sorteo: paraElPanel(sorteo),
     numeros: {
       boletos: resumen.boletos.length,
-      participantes: resumen.participantes.length,
+      participantes: contarParticipantesConBoleto(resumen.boletos),
       ventasUSD: resumen.ventasUSD,
       margenUSD: Math.round(resumen.ventasUSD * MARGEN_ESTIMADO * 100) / 100,
     },

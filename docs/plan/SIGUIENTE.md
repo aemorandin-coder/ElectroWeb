@@ -1,11 +1,11 @@
-# Lo de ahora (actualizado 2026-12-17 · producción en 1.0.0-rc.127 — pendiente subir G-80 / 1.0.0-rc.128)
+# Lo de ahora (actualizado 2026-12-17 · producción en 1.0.0-rc.128 — pendiente subir G-80b / 1.0.0-rc.129)
 
 > Solo lo vigente. El plan completo, la lista de pendientes y las decisiones están en [`PLAN.md`](./PLAN.md) (§5 y §7). Cómo se sube y cómo se prueba, en [`OPERACION.md`](./OPERACION.md). Lo ya subido, con su SQL y sus pruebas, en [`HISTORIAL.md`](./HISTORIAL.md).
 > Las referencias viejas a "`SIGUIENTE.md` §N" que quedan en los estados son de antes del 01/10: el deploy y los datos para Claude pasaron a `OPERACION.md`, las decisiones a `PLAN.md` §7 y los bloques de deploy a `HISTORIAL.md`.
 
 ## 1. Cómo está todo
-- **G-80 · Escenario En Vivo en `/sorteo`, Semáforo Pre-Sorteo, Acta verificable SHA-256 y Reel cuenta regresiva (`rc.128`, en `main`, por subir en §2; `estado/G-80.md`):** traslada el sorteo en vivo directo a la página pública `/sorteo` (`Marketing 1.32.0`, `Marco del panel 1.24.4`) con la **Propuesta A** aprobada en maquetas (Double-Bezel blanco + reloj protagonista azul de marca + logos oficiales a color de TikTok Live e Instagram Live + 3 pasos claros sin píldoras rojas ni jerga), **Modo Pantalla Completa** y **Modo Ensayo** exclusivos para el equipo sin exponer el panel admin, pausa de 12 s en los correos del resultado, Semáforo Pre-Sorteo (órdenes sin `PAID`, reseñas pendientes, avisos), hora del Live configurable, boletos del cliente visibles después del cierre, plazo de 72 h en Base #8 y descarga del acta congelada (CSV público y JSON verificable SHA-256). Incluye además el reel Propuesta A `"Faltan 3 días"` (`chispa/salida/`) y la guía operativa en el Escritorio.
-  - **Cambio de base aditivo:** 2 columnas opcionales (`horaLive String?` y `actaLista Json?`) en `sorteos` (cero `DROP`, cero `ALTER ... TYPE`, sin variables de entorno nuevas ni crons).
+- **G-80 y G-80b · Escenario En Vivo en `/sorteo`, Semáforo Pre-Sorteo, Acta verificable SHA-256, conteo exacto de participantes con boleto y Reel cuenta regresiva (`rc.128` en producción + parche `G-80b` por subir en §2; `estado/G-80.md`):** traslada el sorteo en vivo directo a la página pública `/sorteo` (`Marketing 1.32.1`, `Marco del panel 1.24.4`) con la **Propuesta A** aprobada en maquetas (Double-Bezel blanco + reloj protagonista azul de marca + logos oficiales a color de TikTok Live e Instagram Live + 3 pasos claros sin píldoras rojas ni jerga), **Modo Pantalla Completa** y **Modo Ensayo** exclusivos para el equipo sin exponer el panel admin, pausa de 12 s en los correos del resultado, Semáforo Pre-Sorteo (órdenes sin `PAID`, reseñas pendientes, avisos), hora del Live configurable, boletos del cliente visibles después del cierre, plazo de 72 h en Base #8 y descarga del acta congelada (CSV público y JSON verificable SHA-256). El parche **G-80b** ajusta `totalParticipantes` en `/api/sorteo/en-vivo`, el Semáforo Pre-Sorteo y el contador KPI del panel para contar únicamente personas únicas **con al menos 1 boleto en la tómbola** (respetando el acta congelada tras sortear y dejando intacta la tabla de revisión/avisos del panel). Incluye además el reel Propuesta A `"Faltan 3 días"` (`chispa/salida/`) y la guía operativa en el Escritorio.
+  - **Cambio de base aditivo ya aplicado en producción (`rc.128`):** 2 columnas opcionales (`horaLive String?` y `actaLista Json?`) en `sorteos` (cero `DROP`, cero `ALTER ... TYPE`, sin variables de entorno nuevas ni crons). `G-80b` no toca base de datos.
 - **G-79 y G-79b · Categorías 2.0 y Departamento adaptable en `/categorias` (`rc.126` + `rc.127`, en producción; por confirmar: §2; `estado/G-79.md`):** renovación integral de `Admin → Catálogo → Categorías` y vitrina pública (`Productos 2.1.0`, `Tienda 1.28.1`, `Ofertas y cupones 1.4.2`, `Órdenes y pagos 1.9.3`, `Marco del panel 1.24.3`, `Reportes y seguridad 1.2.2`): `/categorias` oculta solas las categorías con `0` publicados y adapta el bloque de Departamento al 100 % del ancho con cuadrícula uniforme de subcategorías cuando hay uno solo (y a 2 columnas con 2+); el panel muestra estado real `Visible`/`Oculta`; solo íconos de marca con selector por 6 rubros (sin imagen propia ni 4 azules); alta en 2 pasos con acceso directo a `/admin/products/new?categoria=`; edición directa en 1 pantalla con vista previa, OCC y `Antes → Después`; fusión atómica con redirección `308` permanente; orden manual (`sortOrder`); jerarquía estricta de 2 niveles con subcategorías también en Tecnología (chips + filtro lateral jerárquico); y expansión padre → subcategorías en promociones, búsqueda, filtro de productos y mosaicos Open Graph.
   - **Cambio de base aditivo:** columnas `sortOrder` y `previousSlugs` + 2 índices en `categories`, y 2 índices compuestos en `products` (cero `DROP` y cero `ALTER ... TYPE`, sin variables de entorno nuevas ni crons).
 - **G-78 · Productos 2.0: stock y precio directo, Kardex, editor por pestañas, lote, importar .json y retiro SADES (`rc.125`, en producción; por confirmar: §2; `estado/G-78.md`):** rediseño integral de `Admin → Catálogo → Productos` (`Productos 2.0.0`, `Marco del panel 1.24.2`, `Órdenes y pagos 1.9.2`, `Cotizaciones 1.6.1`) con ajuste rápido de stock (`+/−` o `Conteo exacto`) y precio directo en lista, historial de inventario (**Kardex** en `stock_movements`), ficha por pestañas con guardado `PATCH` diferencial y compuerta `validarParaPublicar` (`422`), alta en 4 pasos sin URL de fotos, nueva **Edición en lote** en 3 vistas con `Antes → Después` y papelera en lote, carga `.json` guiada en 4 pasos (`herramientas-claras`), filtros compactos y eliminación definitiva de SADES / ElectroCaja (integración con **L2 Go** queda para tarea aparte).
@@ -588,29 +588,26 @@
 - **Gemini:** sin ronda abierta. Su carpeta (`../ElectroShopVe-gemini`) volvió el 15/11 con la rama `gemini/maqueta-5-redisenos`: una maqueta de cinco rediseños (`maquetas/propuesta-5-redisenos`). **El equipo la descartó el 16/11** ("lo de Gemini no va"): no se revisa ni se fusiona.
 
 ## 2. Deploy pendiente
-**Bloque listo para subir antes del sorteo del domingo 20/12 (`v1.0.0-rc.128` · `G-80`):**
-- **Versión destino:** `v1.0.0-rc.128` (rama `main` tras merge de `gemini/G-80`).
-- **SQL aditivo esperado (solo 2 columnas opcionales en `sorteos`, cero `DROP` y cero `ALTER ... TYPE`):**
-  ```sql
-  ALTER TABLE "sorteos" ADD COLUMN IF NOT EXISTS "horaLive" TEXT;
-  ALTER TABLE "sorteos" ADD COLUMN IF NOT EXISTS "actaLista" JSONB;
-  ```
-- **Variables de entorno y crons nuevos:** ninguno.
+**Parche listo para subir (`v1.0.0-rc.129` · `G-80b`):**
+- **Versión destino:** `v1.0.0-rc.129` (rama `main` tras merge de `gemini/G-80b`).
+- **SQL, variables de entorno y crons nuevos:** ninguno.
 - **Comandos en el servidor (`luami` en `/var/www/electroshopve`):**
   ```bash
   cd /var/www/electroshopve
   git log -1 --oneline
-  DB=$(grep '^DATABASE_URL' .env | cut -d= -f2- | tr -d '"' | sed 's/?.*//') && pg_dump -Fc "$DB" -f ~/respaldo-antes-deploy-2026-12-17.dump
   git pull --ff-only
-  npx prisma db push
-  bash scripts/deploy.sh
+  bash scripts/deploy.sh --sin-pull
   ```
-- **Pruebas después de subir (unos 3 minutos):**
-  1. Abrir `https://electroshopve.com/sorteo` sin sesión (escritorio y `360 px`): confirmar banner **Propuesta A** con fecha, logos a color de TikTok e Instagram clicables y sin píldora roja.
-  2. Abrir `https://electroshopve.com/sorteo` con sesión de administrador verificada: comprobar Semáforo Pre-Sorteo, guardar hora `19:30` (7:30 p. m.) en 1 clic y probar **Ensayar Escenario En Vivo** (Pantalla Completa + Simulacro).
-  3. Confirmar `curl -s https://electroshopve.com/api/sorteo/en-vivo` responde `200` sin correos completos ni datos internos.
-  4. Al terminar el sábado 19: dejar órdenes y reseñas en `0` pendientes en el Semáforo.
-- **Vuelta atrás** (si hiciera falta, en la terminal del servidor): `cd /var/www/electroshopve && git reset --hard v1.0.0-rc.127 && npm install && bash scripts/deploy.sh --sin-pull` (las 2 columnas opcionales en `sorteos` no afectan a `rc.127`).
+- **Pruebas después de subir (1 minuto):**
+  1. Confirmar `curl -s https://electroshopve.com/api/sorteo/en-vivo` responde `200` con `totalParticipantes <= totalBoletos` (solo participantes únicos con al menos 1 boleto).
+- **Vuelta atrás** (si hiciera falta, en la terminal del servidor): `cd /var/www/electroshopve && git reset --hard v1.0.0-rc.128 && npm install && bash scripts/deploy.sh --sin-pull`.
+
+### Por confirmar de rc.128 (G-80; unos 3 minutos)
+Ya en producción (`1.0.0-rc.128|1577b8da`). Revisar antes del cierre del viernes 18:
+1. Abrir `https://electroshopve.com/sorteo` sin sesión (escritorio y `360 px`): confirmar banner **Propuesta A** con fecha, logos a color de TikTok e Instagram clicables y sin píldora roja.
+2. Abrir `https://electroshopve.com/sorteo` con sesión de administrador verificada: guardar la hora **`19:30` (7:30 p. m.)** en 1 clic, comprobar el Semáforo Pre-Sorteo y probar **Ensayar Escenario En Vivo** (Pantalla Completa + Simulacro).
+3. Al terminar el sábado 19: dejar órdenes y reseñas en `0` pendientes en el Semáforo.
+4. **Vuelta atrás** (si hiciera falta, en la terminal del servidor): `cd /var/www/electroshopve && git reset --hard v1.0.0-rc.127 && npm install && bash scripts/deploy.sh --sin-pull` (las 2 columnas opcionales en `sorteos` no afectan a `rc.127`).
 
 ### Por confirmar de rc.126 y rc.127 (G-79 y G-79b; unos 5 minutos)
 Ya en producción (`1.0.0-rc.127|7c99a38b`). Recargar el panel con `Ctrl+R` y revisar en escritorio y teléfono (`360 px`):

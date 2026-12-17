@@ -1,9 +1,29 @@
 # Historial de subidas y detalle por tarea
 
-> **Registro, no lista de pendientes.** Todo lo de este archivo está en producción desde la fecha de su título (producción: versión `v1.0.0-rc.127`, comprobada el 01/12/2026).
+> **Registro, no lista de pendientes.** Todo lo de este archivo está en producción desde la fecha de su título (producción: versión `v1.0.0-rc.128`, comprobada el 17/12/2026).
 > Lo que falta por subir y por hacer está en [`SIGUIENTE.md`](./SIGUIENTE.md). Cómo se sube y cómo se prueba, en [`OPERACION.md`](./OPERACION.md). El plan completo, en [`PLAN.md`](./PLAN.md).
 > Cada bloque conserva el SQL que se aplicó y las pruebas que se dieron entonces: sirven para repetir una comprobación o para saber qué cambió en la base. Lo más nuevo va arriba.
 > De antes del 29/09 no hay bloque aquí: el detalle está en el `estado/C-XX.md` de cada tarea.
+
+
+## 17/12 · G-80: Escenario En Vivo en `/sorteo`, Semáforo Pre-Sorteo, Acta verificable SHA-256 y Reel "Faltan 3 días" (de rc.127 a `v1.0.0-rc.128`)
+Subida a producción por SSH (`ssh electroshop`, respaldo previo `~/respaldo-antes-deploy-2026-12-17.dump` de `1,6M`, `npx prisma db push` tras verificar SQL 100 % aditivo y `bash scripts/deploy.sh --sin-pull` en `3 m 01 s`). Comprobada en el servidor y desde fuera el 17/12/2026 (`1577b8da`, PM2 `electroshop` `online` en `.next-b` sobre `127.0.0.1:3000` sin errores nuevos de aplicación, `https://electroshopve.com/` `200`, `/sorteo` `200`, `/api/settings/public` `200`, `/api/sorteo/en-vivo` `200` sin PII ni costos internos, `/api/admin/sorteo/previo` y `/api/admin/sorteo/acta` sin sesión `401`, y Open Graph `facebookexternalhit/1.1` + `WhatsApp/2.24` sobre `/og/pagina/sorteo?v=dddcaf00b8` respondiendo `200 image/jpeg` de `42 KB`).
+
+**Falta que el equipo lo confirme** (`SIGUIENTE.md`, "Por confirmar de rc.128"): abrir `/sorteo` con sesión de administrador, fijar la hora del Live (`19:30` · 7:30 p. m.), revisar el Semáforo Pre-Sorteo y probar **Ensayar Escenario En Vivo** en pantalla completa.
+
+### El bloque que se subió: `v1.0.0-rc.128` (G-80)
+- **Commit:** `1577b8da` (merge de `gemini/G-80` `[f8f45dc0]`, etiqueta `v1.0.0-rc.128`).
+- **G-80 · Escenario En Vivo y blindaje pre-sorteo (`Marketing 1.32.0`, `Marco del panel 1.24.4`):**
+  - Banner **Propuesta A** en `/sorteo` (Double-Bezel blanco + reloj en azul de marca + logos oficiales a color de TikTok Live e Instagram Live + 3 pasos claros sin píldoras rojas ni jerga), actualización automática cada 5 s (`/api/sorteo/en-vivo`, lista blanca en `proxy.ts`), boletos del cliente visibles tras el cierre y plazo de 72 horas en la Base #8.
+  - **Modo Pantalla Completa + Modo Ensayo** exclusivos para administradores en `/sorteo` (4 actos, tómbola física, Web Audio API, `BoletoEpico` + confeti en azules de marca + huella SHA-256, respetando `prefers-reduced-motion`).
+  - Demora de 12 s (tope 15 s) en correos del resultado para evitar spoilers, **Semáforo Pre-Sorteo** (`/api/admin/sorteo/previo`), selector rápido de `horaLive` y descarga del acta congelada (`/api/admin/sorteo/acta`: CSV público con BOM UTF-8 y JSON verificable bit a bit contra `huellaLista`).
+  - Reel Propuesta A `"Faltan 3 días — ¡Aún tienes chance!"` (`chispa/salida/`) y guía operativa en el Escritorio.
+- **SQL aditivo aplicado** (cero `DROP` y cero `ALTER ... TYPE`, sin variables de entorno nuevas ni cron):
+```sql
+ALTER TABLE "sorteos" ADD COLUMN IF NOT EXISTS "horaLive" TEXT;
+ALTER TABLE "sorteos" ADD COLUMN IF NOT EXISTS "actaLista" JSONB;
+```
+- **Vuelta atrás** (si hiciera falta, en la terminal del servidor): `cd /var/www/electroshopve && git reset --hard v1.0.0-rc.127 && npm install && bash scripts/deploy.sh --sin-pull` (las 2 columnas opcionales en `sorteos` no afectan a `rc.127`).
 
 
 ## 01/12 · G-79b: Departamento adaptable a todo el ancho y cuadrícula uniforme en `/categorias` (de rc.126 a `v1.0.0-rc.127`)

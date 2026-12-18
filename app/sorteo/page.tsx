@@ -17,6 +17,7 @@ import Footer from '@/components/Footer';
 import AsiFunciona from '@/components/onboarding/AsiFunciona';
 import { IconoCupon, IconoPremio, IconoRegalo } from '@/components/iconos';
 import PublicHeader from '@/components/public/PublicHeader';
+import CorregirCorreoSinVerificar from '@/components/auth/CorregirCorreoSinVerificar';
 import ComoParticipar from '@/components/sorteo/ComoParticipar';
 import EscenarioEnVivo from '@/components/sorteo/EscenarioEnVivo';
 import { BoletosDelSorteo } from '@/components/sorteo/MisBoletos';
@@ -91,11 +92,12 @@ export default async function SorteoPage({ searchParams }: { searchParams: Promi
   const sorteoDibujo = sorteoParaBoletos(sorteo);
   const marcas = avisoDeMarcas(sorteo.premio, sorteo.nombreCorto);
   const miBoletoGanador = Boolean(sorteo.ganadorCodigo && mis?.boletos.some((b) => b.codigo === sorteo.ganadorCodigo));
-  // C-255: si ya activó su correo se lee de la base (la sesión lo guarda desde que entró y no se entera si lo activó en otro
-  // navegador, como el del correo en el teléfono)
-  const usuario = session?.user?.id && !cerrado
-    ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { emailVerified: true } })
+  // C-255 / G-81: si ya activó su correo (y su dirección actual) se lee de la base mientras el sorteo no se haya sorteado.
+  // Así, incluso entre el cierre de registros y el Live, quien tenga su correo sin verificar puede corregirlo aquí mismo.
+  const usuario = session?.user?.id && !sorteo.sorteadoAt
+    ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { emailVerified: true, email: true } })
     : null;
+  const correoCliente = usuario?.email ?? session?.user?.email ?? null;
   // C-255: llegó con el enlace de un amigo. Cuenta el primer enlace que abrió (la cookie de proxy.ts); en la primera visita
   // la cookie todavía no viene en el pedido y vale el de la dirección
   const codigoInvita = (await cookies()).get('electroshop_sorteo')?.value ?? (typeof params.invita === 'string' ? params.invita : null);
@@ -131,6 +133,18 @@ export default async function SorteoPage({ searchParams }: { searchParams: Promi
           redes={{ tiktok: settings.tiktok, instagram: settings.instagram }}
         />
 
+        {/* G-81: aunque el registro ya cerró, quien se registró a tiempo pero tiene su correo sin verificar puede corregirlo antes del Live */}
+        {cerrado && !sorteo.sorteadoAt && session?.user?.id && !usuario?.emailVerified && correoCliente && (
+          <Container className="pt-6">
+            <CorregirCorreoSinVerificar
+              correoActual={correoCliente}
+              variante="sorteo"
+              destino="/sorteo"
+              sorteoCerrado
+            />
+          </Container>
+        )}
+
         {/* G-80: una vez cerrado, quien entró con su cuenta sigue viendo sus códigos aquí para seguir el Live */}
         {cerrado && mis && mis.boletos.length > 0 && (
           <Container className="pt-8">
@@ -165,7 +179,7 @@ export default async function SorteoPage({ searchParams }: { searchParams: Promi
             {/* C-255: los tres pasos con los caminos (la compra primero), tus boletos al lado y las preguntas */}
             <ComoParticipar
               minimo={minimo} tope={sorteo.topeInvitar} resultadoEl={sorteo.resultadoEl}
-              cuenta={session?.user?.id ? { correoActivo: Boolean(usuario?.emailVerified) } : null}
+              cuenta={session?.user?.id ? { correoActivo: Boolean(usuario?.emailVerified), correo: correoCliente } : null}
               enlace={enlace} mensaje={`Participa conmigo en el sorteo de Electro Shop: ${sorteo.premio}. Regístrate con mi enlace:`}
               boletos={boletos} invitado={invitado} premio={sorteo.premio} mis={mis} urlSorteo={`${siteUrl()}/sorteo`}
               regla={regla} porResena={sorteo.boletosPorResena} estrella={estrella} muestra={boletos ? null : sorteoParaBoletos(sorteo)}

@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
-import { IconoCandado, IconoConfirmado, IconoCorreo, IconoEnviar } from '@/components/iconos';
-import { adminBadge, adminError, adminHint, adminInput, adminLabel, adminPrimaryButton, adminSecondaryButton } from '@/lib/admin-ui';
+import { IconoCandado, IconoConfirmado, IconoCorreo } from '@/components/iconos';
+import CorregirCorreoSinVerificar from '@/components/auth/CorregirCorreoSinVerificar';
+import { adminBadge, adminError, adminHint, adminInput, adminLabel, adminPrimaryButton } from '@/lib/admin-ui';
 import { ControlDocumento, ControlTelefono, AYUDA_DOCUMENTO } from '@/components/forms/ControlesDatos';
 import { leerDocumento, leerTelefono } from '@/lib/validations/registro';
 import { ESTADOS_VENEZUELA } from '@/lib/envios/empresas';
@@ -58,7 +59,6 @@ export default function DatosPersonales({ datos, onGuardado }: { datos: DatosPer
   const [form, setForm] = useState(inicial);
   const [guardando, setGuardando] = useState(false);
   const [errores, setErrores] = useState<Partial<Record<keyof Formulario, string>>>({});
-  const [reenviando, setReenviando] = useState(false);
 
   const nombreFijo = Boolean(datos.user.name);
   const cedulaGuardada = datos.profile?.idNumber || '';
@@ -108,20 +108,6 @@ export default function DatosPersonales({ datos, onGuardado }: { datos: DatosPer
       toast.error('No se pudieron guardar tus datos. Revisa tu conexión.');
     } finally {
       setGuardando(false);
-    }
-  };
-
-  const reenviarVerificacion = async () => {
-    setReenviando(true);
-    try {
-      const res = await fetch('/api/auth/resend-verification', { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) toast.success(data.message || 'Te enviamos el correo de verificación');
-      else toast.error(data.error || 'No se pudo enviar el correo');
-    } catch {
-      toast.error('No se pudo enviar el correo');
-    } finally {
-      setReenviando(false);
     }
   };
 
@@ -182,23 +168,27 @@ export default function DatosPersonales({ datos, onGuardado }: { datos: DatosPer
           </div>
 
           <div className="sm:col-span-2">
-            <span className={adminLabel}>Correo</span>
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2.5">
-              <IconoCorreo className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate text-sm text-ink">{datos.user.email}</span>
+            {/* G-81: sello arriba junto a la etiqueta para que correos largos no se partan en .c / om a 360 px */}
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-ink">Correo</span>
               {datos.user.emailVerified ? (
                 <span className={adminBadge('success')}><IconoConfirmado className="h-3.5 w-3.5" aria-hidden="true" /> Verificado</span>
               ) : (
                 <span className={adminBadge('warning')}>Sin verificar</span>
               )}
             </div>
-            {!datos.user.emailVerified && (
-              <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-ink-soft">Verifícalo para poder comprar y recuperar tu cuenta.</p>
-                <button type="button" onClick={reenviarVerificacion} disabled={reenviando} className={`${adminSecondaryButton} shrink-0`}>
-                  <IconoEnviar className="h-4 w-4" aria-hidden="true" /> {reenviando ? 'Enviando…' : 'Reenviar correo'}
-                </button>
-              </div>
+            <div className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2.5">
+              <IconoCorreo className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+              <span className="min-w-0 flex-1 text-sm font-medium text-ink [overflow-wrap:anywhere]">{datos.user.email}</span>
+            </div>
+            {!datos.user.emailVerified && datos.user.email && (
+              <CorregirCorreoSinVerificar
+                correoActual={datos.user.email}
+                variante="perfil"
+                onActualizado={async () => {
+                  await onGuardado();
+                }}
+              />
             )}
           </div>
 

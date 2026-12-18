@@ -30,22 +30,28 @@ export async function POST(request: NextRequest) {
         }
 
         // Try to get email from request body first, then from session
-        let email: string | null = null;
+        let emailDelBody: string | null = null;
 
         try {
             const body = await request.json();
-            email = normalizarCorreo(body.email) || null;
+            emailDelBody = normalizarCorreo(body?.email) || null;
         } catch {
             // No body provided, try session
         }
 
-        // If no email in body, try to get from session
+        // If no email in body, try to get from session (leyendo la fila real de la base por si el cliente acaba de corregir su correo, G-81)
         const session = await getServerSession(authOptions);
-        const correoDeLaSesion = normalizarCorreo(session?.user?.email ?? '') || null;
-        if (!email) email = correoDeLaSesion;
+        const userDeSesion = session?.user?.id
+            ? await prisma.user.findUnique({
+                where: { id: session.user.id },
+                select: { id: true, email: true, name: true, emailVerified: true },
+            })
+            : null;
+        const correoDeLaSesion = normalizarCorreo(userDeSesion?.email ?? session?.user?.email ?? '') || null;
+        const email = emailDelBody ?? correoDeLaSesion;
         // Quien pide el reenvío de SU cuenta (con sesión) recibe la respuesta exacta: no dice nada de la cuenta de otro.
         // Sin sesión, o con el correo de otra cuenta, la respuesta es siempre la misma (RESPUESTA)
-        const esSuCuenta = correoDeLaSesion !== null && correoDeLaSesion === email;
+        const esSuCuenta = correoDeLaSesion !== null && (!emailDelBody || correoDeLaSesion === emailDelBody);
         const responder = (exacta: { message: string } | { error: string }) =>
             esSuCuenta ? NextResponse.json(exacta, { status: 'error' in exacta ? 429 : 200 }) : NextResponse.json(RESPUESTA);
 
@@ -57,7 +63,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Find user
-        const user = await buscarUsuarioPorCorreo(email);
+        const user = esSuCuenta && userDeSesion ? userDeSesion : await buscarUsuarioPorCorreo(email);
 
         // Sin cuenta o ya activada: no se envía nada
         if (!user) return NextResponse.json(RESPUESTA);

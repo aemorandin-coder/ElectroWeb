@@ -5,9 +5,10 @@ import type { ReactNode } from 'react';
 import { signIn } from 'next-auth/react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { IconoCerrar, IconoCheck, IconoCirculo, IconoConfirmado, IconoError, IconoOcultar, IconoVer } from '@/components/iconos';
+import { IconoCerrar, IconoCheck, IconoCirculo, IconoConfirmado, IconoCorreo, IconoError, IconoOcultar, IconoVer } from '@/components/iconos';
 import AuthShell from '@/components/auth/AuthShell';
 import BotonGoogle from '@/components/auth/BotonGoogle';
+import CorregirCorreoSinVerificar from '@/components/auth/CorregirCorreoSinVerificar';
 import { ControlTelefono } from '@/components/forms/ControlesDatos';
 import HCaptchaWrapper, { type HCaptchaRefMethods } from '@/components/HCaptchaWrapper';
 import { adminError, adminHint, adminInput, adminLabel, adminNotice, adminPrimaryButton } from '@/lib/admin-ui';
@@ -27,6 +28,7 @@ import {
 type Valores = {
   name: string;
   email: string;
+  confirmEmail: string;
   codigoPais: string;
   telefono: string;
   password: string;
@@ -37,6 +39,7 @@ type Valores = {
 const INICIAL: Valores = {
   name: '',
   email: '',
+  confirmEmail: '',
   codigoPais: '+58',
   telefono: '',
   password: '',
@@ -45,12 +48,13 @@ const INICIAL: Valores = {
 };
 
 // Orden en pantalla: al enviar se enfoca el primer campo con error
-const ORDEN: CampoRegistro[] = ['name', 'email', 'phone', 'password', 'acceptTerms'];
+const ORDEN: CampoRegistro[] = ['name', 'email', 'confirmEmail', 'phone', 'password', 'acceptTerms'];
 
 function datosDe(v: Valores) {
   return {
     name: v.name,
     email: v.email,
+    confirmEmail: v.confirmEmail,
     phone: `${v.codigoPais} ${v.telefono}`,
     password: v.password,
     acceptTerms: v.acceptTerms,
@@ -58,13 +62,29 @@ function datosDe(v: Valores) {
   };
 }
 
+function textoDestino(destino: string | null): string {
+  if (!destino) return 'Ir a la tienda';
+  if (destino.startsWith('/sorteo')) return 'Ir al sorteo';
+  if (destino.startsWith('/checkout')) return 'Ir a pagar';
+  return 'Continuar';
+}
+
 function erroresDe(v: Valores): Partial<Record<CampoRegistro, string>> {
   const resultado = registroSchema.safeParse(datosDe(v));
-  if (resultado.success) return {};
   const errores: Partial<Record<CampoRegistro, string>> = {};
-  for (const issue of resultado.error.issues) {
-    const campo = issue.path[0] as CampoRegistro;
-    errores[campo] ??= issue.message;
+  if (!resultado.success) {
+    for (const issue of resultado.error.issues) {
+      const campo = issue.path[0] as CampoRegistro;
+      errores[campo] ??= issue.message;
+    }
+  }
+  // Zod v4 omite .superRefine() si otro campo del objeto falla (p. ej. contraseña aún vacía): comprobamos confirmEmail siempre
+  const emailNorm = v.email.trim().toLowerCase();
+  const confNorm = v.confirmEmail.trim().toLowerCase();
+  if (!confNorm) {
+    errores.confirmEmail ??= 'Repite tu correo para evitar errores';
+  } else if (emailNorm && confNorm !== emailNorm) {
+    errores.confirmEmail = 'Los correos no coinciden. Revisa letra por letra.';
   }
   return errores;
 }
@@ -117,12 +137,24 @@ function RegistroContenido({ google }: { google: boolean }) {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [faltaCaptcha, setFaltaCaptcha] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [cuentaCreada, setCuentaCreada] = useState(false);
+  // G-81 (Propuesta A): tras crear la cuenta mostramos el correo exacto con opción de corregirlo antes de navegar
+  const [registrado, setRegistrado] = useState<{ correo: string; sesionIniciada: boolean } | null>(null);
   const captchaRef = useRef<HCaptchaRefMethods>(null);
 
   const errores = erroresDe(valores);
-  const errorDe = (campo: CampoRegistro) => erroresServidor[campo] ?? (tocados[campo] ? errores[campo] : undefined);
   const sugerencia = sugerirCorreo(valores.email);
+  const correoNormalizado = valores.email.trim().toLowerCase();
+  const confirmacionNormalizada = valores.confirmEmail.trim().toLowerCase();
+  const correosCoinciden = Boolean(correoNormalizado && !errores.email && confirmacionNormalizada === correoNormalizado);
+  // Si el usuario ya escribió una dirección completa (o tan larga como el correo) y no coincide, avisa de inmediato sin esperar onBlur
+  const confirmacionConDesajusteVisible = Boolean(
+    confirmacionNormalizada &&
+    confirmacionNormalizada !== correoNormalizado &&
+    (confirmacionNormalizada.length >= correoNormalizado.length || confirmacionNormalizada.includes('@'))
+  );
+  const errorDe = (campo: CampoRegistro) =>
+    erroresServidor[campo] ??
+    (tocados[campo] || (campo === 'confirmEmail' && confirmacionConDesajusteVisible) ? errores[campo] : undefined);
 
   const cambiar = <K extends keyof Valores>(clave: K, valor: Valores[K], campo: CampoRegistro) => {
     setValores((prev) => ({ ...prev, [clave]: valor }));
@@ -181,18 +213,14 @@ function RegistroContenido({ google }: { google: boolean }) {
       trackSignUp('correo');
 
       // Con el correo que guardó el servidor (en minúsculas): con el escrito a mano fallaba si tenía mayúsculas (C-83)
+      const correoGuardado = typeof data.email === 'string' ? data.email : valores.email.trim().toLowerCase();
       const result = await signIn('unified-credentials', {
-        email: data.email ?? valores.email,
+        email: correoGuardado,
         password: valores.password,
         redirect: false,
       });
 
-      if (result?.ok && !result.error) {
-        // Recarga completa: el header y el carrito leen la sesión nueva
-        window.location.assign(destino ?? '/');
-        return;
-      }
-      setCuentaCreada(true);
+      setRegistrado({ correo: correoGuardado, sesionIniciada: Boolean(result?.ok && !result.error) });
     } catch {
       setErrorGeneral('Sin conexión. Revisa tu internet e intenta de nuevo.');
     } finally {
@@ -200,14 +228,50 @@ function RegistroContenido({ google }: { google: boolean }) {
     }
   };
 
-  if (cuentaCreada) {
+  if (registrado) {
+    if (registrado.sesionIniciada) {
+      return (
+        <AuthShell volver={{ href: destino ?? '/', texto: destino ? 'Volver' : 'Volver a la tienda' }}>
+          <div className="text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-500 text-white shadow-sm">
+              <IconoCorreo className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h1 className="mt-3 text-2xl font-bold text-ink">Activa tu correo</h1>
+            <p className="mt-1.5 text-sm text-muted">
+              Te enviamos el enlace para activar tu cuenta a:
+            </p>
+          </div>
+
+          <CorregirCorreoSinVerificar
+            correoActual={registrado.correo}
+            variante="registro"
+            destino={destino}
+            onActualizado={(nuevo) => setRegistrado((prev) => (prev ? { ...prev, correo: nuevo } : prev))}
+          />
+
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={() => window.location.assign(destino ?? '/')}
+              className={`${adminPrimaryButton} w-full`}
+            >
+              {textoDestino(destino)}
+            </button>
+            <p className="mt-2 text-center text-xs text-muted">
+              Puedes navegar ya y activar tu correo desde tu bandeja.
+            </p>
+          </div>
+        </AuthShell>
+      );
+    }
+
     return (
       <AuthShell volver={{ href: '/', texto: 'Volver a la tienda' }}>
         <div className="text-center">
           <IconoConfirmado className="mx-auto h-12 w-12 text-success-strong" aria-hidden="true" />
           <h1 className="mt-3 text-2xl font-bold text-ink">Tu cuenta está lista</h1>
           <p className="mt-2 text-sm text-muted">
-            Entra con <span className="font-semibold text-ink">{valores.email.trim().toLowerCase()}</span> y la contraseña que acabas de crear.
+            Entra con <span className="font-semibold text-ink [overflow-wrap:anywhere]">{registrado.correo}</span> y la contraseña que acabas de crear.
             También te enviamos un correo para confirmarlo.
           </p>
           <Link href={hrefLogin} className={`${adminPrimaryButton} mt-6 w-full`}>
@@ -238,7 +302,13 @@ function RegistroContenido({ google }: { google: boolean }) {
         <p className="mt-1 text-sm text-muted">Para comprar, seguir tus pedidos y usar tus Puntos ES.</p>
       </div>
 
-      {google && <BotonGoogle destino={destino ?? '/'} deshabilitado={enviando} />}
+      {google && (
+        <BotonGoogle
+          destino={destino ?? '/'}
+          deshabilitado={enviando}
+          nota="Sin contraseñas y tu correo queda activo al instante."
+        />
+      )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <Campo id="name" label="Nombre y apellido" error={errorDe('name')}>
@@ -268,7 +338,12 @@ function RegistroContenido({ google }: { google: boolean }) {
                 ¿Quisiste decir{' '}
                 <button
                   type="button"
-                  onClick={() => cambiar('email', sugerencia, 'email')}
+                  onClick={() => {
+                    cambiar('email', sugerencia, 'email');
+                    if (valores.confirmEmail && valores.confirmEmail.trim().toLowerCase() === correoNormalizado) {
+                      cambiar('confirmEmail', sugerencia, 'confirmEmail');
+                    }
+                  }}
                   className="font-semibold text-brand-600 underline underline-offset-2"
                 >
                   {sugerencia}
@@ -294,6 +369,38 @@ function RegistroContenido({ google }: { google: boolean }) {
             placeholder="nombre@gmail.com"
             disabled={enviando}
             {...aria('email', Boolean(sugerencia))}
+          />
+        </Campo>
+
+        <Campo
+          id="confirmEmail"
+          label="Repite tu correo"
+          error={errorDe('confirmEmail')}
+          hint={
+            correosCoinciden ? (
+              <span className="inline-flex items-center gap-1 font-semibold text-success-strong">
+                <IconoCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Los correos coinciden.
+              </span>
+            ) : 'Escríbelo de nuevo para evitar errores de tipeo.'
+          }
+        >
+          <input
+            id="confirmEmail"
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={255}
+            value={valores.confirmEmail}
+            onChange={(e) => cambiar('confirmEmail', e.target.value, 'confirmEmail')}
+            onBlur={() => tocar('confirmEmail')}
+            className={adminInput(Boolean(errorDe('confirmEmail')))}
+            placeholder="nombre@gmail.com"
+            disabled={enviando}
+            {...aria('confirmEmail', true)}
           />
         </Campo>
 

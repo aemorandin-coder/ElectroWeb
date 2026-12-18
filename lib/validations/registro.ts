@@ -118,25 +118,50 @@ export const documentoSchema = conLectura(leerDocumento);
 export const telefonoSchema = conLectura(leerTelefono);
 
 // Sin cédula desde C-85: se pide en la primera compra (checkout) y se puede escribir en el perfil
+// G-81: confirmEmail opcional en el esquema (la pantalla de registro lo exige; si viene en la API debe coincidir)
 export const registroSchema = z.object({
   name: nombreSchema,
   email: correoSchema,
+  confirmEmail: z.string().optional(),
   phone: telefonoSchema,
   password: contrasenaSchema,
   acceptTerms: z.literal(true, { error: 'Acepta los términos para crear tu cuenta' }),
   // C-191: casilla sin marcar. Solo con un sí explícito el cliente entra a las campañas de correo
   promociones: z.boolean().optional(),
+}).superRefine((data, ctx) => {
+  if (data.confirmEmail !== undefined && data.confirmEmail.trim().toLowerCase() !== data.email) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['confirmEmail'],
+      message: data.confirmEmail.trim()
+        ? 'Los correos no coinciden. Revisa letra por letra.'
+        : 'Repite tu correo para evitar errores',
+    });
+  }
 });
 
-export type CampoRegistro = keyof typeof registroSchema.shape;
+export const corregirCorreoSchema = z.object({
+  email: correoSchema,
+  destino: z.string().max(200).nullable().optional(),
+});
 
-// Errores de tipeo frecuentes en el dominio del correo
+export type CampoRegistro = 'name' | 'email' | 'confirmEmail' | 'phone' | 'password' | 'acceptTerms' | 'promociones';
+
+// Errores de tipeo frecuentes en el dominio del correo (solo dominios inexistentes o claramente mal escritos)
 const DOMINIOS: Record<string, string> = {
   'gmial.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com',
-  'gnail.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.es': 'gmail.com',
-  'hotmial.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmail.co': 'hotmail.com',
-  'hotmail.con': 'hotmail.com', 'homail.com': 'hotmail.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com',
-  'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'icloud.con': 'icloud.com',
+  'gnail.com': 'gmail.com', 'gmil.com': 'gmail.com', 'gmaill.com': 'gmail.com', 'gimail.com': 'gmail.com',
+  'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.cm': 'gmail.com', 'gmail.om': 'gmail.com',
+  'gmail.cmo': 'gmail.com', 'gmail.es': 'gmail.com', 'gmai.con': 'gmail.com', 'gmal.con': 'gmail.com',
+  'gmial.con': 'gmail.com',
+  'hotmial.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmaill.com': 'hotmail.com',
+  'hotmail.co': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'hotmail.cm': 'hotmail.com', 'homail.com': 'hotmail.com',
+  'outlok.com': 'outlook.com', 'outllok.com': 'outlook.com', 'outloook.com': 'outlook.com', 'outlook.con': 'outlook.com',
+  'outlook.cm': 'outlook.com',
+  'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yhoo.com': 'yahoo.com', 'yahoo.con': 'yahoo.com',
+  'yahoo.cm': 'yahoo.com',
+  'icloud.con': 'icloud.com', 'icloud.cm': 'icloud.com', 'icloud.co': 'icloud.com', 'iclud.com': 'icloud.com',
+  'live.con': 'live.com', 'protonmail.con': 'protonmail.com',
 };
 
 /** "ana@gmial.com" → "ana@gmail.com". null si el dominio no parece un error de tipeo. */

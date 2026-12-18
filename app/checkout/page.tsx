@@ -40,6 +40,7 @@ import { calculateOrder, toPricingSettings, type DeliveryMethod, type OrderCalcu
 
 import { parseCartItemId, toOrderItem } from '@/lib/cart-items';
 import CouponBox from '@/components/cart/CouponBox';
+import CorregirCorreoSinVerificar from '@/components/auth/CorregirCorreoSinVerificar';
 import { useCargarAlMontar } from '@/lib/hooks/useCargarAlMontar';
 import { useSettings } from '@/contexts/SettingsContext';
 import IvaIncluido from '@/components/ui/IvaIncluido';
@@ -438,20 +439,6 @@ export default function CheckoutPage() {
   };
   // C-281 (F-07): sin la cuenta activada el servidor no deja comprar: el botón final se apaga y dice por qué
   const correoSinActivar = Boolean(session?.user) && !(session?.user as { emailVerified?: unknown } | undefined)?.emailVerified;
-  const [reenviandoActivacion, setReenviandoActivacion] = useState(false);
-  const reenviarActivacion = async () => {
-    setReenviandoActivacion(true);
-    try {
-      const res = await fetch('/api/auth/resend-verification', { method: 'POST' });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) toast.success(data.message || 'Te enviamos el correo de activación.');
-      else toast.error(data.error || 'No se pudo enviar el correo.');
-    } catch {
-      toast.error('Sin conexión. Revisa tu internet e intenta de nuevo.');
-    } finally {
-      setReenviandoActivacion(false);
-    }
-  };
   // La cuenta casi siempre se activa en otra pestaña o en el teléfono: al volver aquí se pregunta de nuevo (la sesión no se
   // refresca sola al volver a la pestaña, ver app/providers.tsx) y el botón se enciende sin recargar
   useEffect(() => {
@@ -1064,34 +1051,15 @@ export default function CheckoutPage() {
                   Método de Pago
                 </h2>
 
-                {/* Email Verification Backdrop */}
+                {/* Email Verification Backdrop (G-81: reenviar o corregir correo en línea sin salir del pago) */}
                 {correoSinActivar && (
                   <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/95 rounded-lg overflow-auto p-4">
-                    <div className="text-center w-full max-w-sm mx-auto">
-                      <div className="w-12 h-12 bg-brand-500 rounded-full flex items-center justify-center mx-auto mb-3 text-white shadow-sm">
-                        <IconoCorreo className="w-6 h-6" />
-                      </div>
-                      <h3 className="text-base font-bold text-ink mb-1">Activa tu cuenta para pagar</h3>
-                      <p className="text-xs text-muted mb-3">
-                        Toca el enlace del correo que te enviamos a {session?.user?.email}. Al volver aquí, ya puedes pagar.
-                      </p>
-                      {/* C-281 (F-07): reenviar el correo desde aquí, sin salir del pago */}
-                      <div className="flex flex-col items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={reenviarActivacion}
-                          disabled={reenviandoActivacion}
-                          className={`inline-flex items-center justify-center gap-2 ${adminPrimaryButton} px-5 py-2 text-xs font-bold`}
-                        >
-                          {reenviandoActivacion ? <IconoCargando className="w-4 h-4 animate-spin" aria-hidden="true" /> : <IconoCorreo className="w-4 h-4" aria-hidden="true" />}
-                          Reenviar el correo
-                        </button>
-                        <Link href="/customer/profile?tab=datos" className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-500 hover:underline">
-                          <IconoCuenta className="w-4 h-4" aria-hidden="true" />
-                          Ir a Mi Cuenta
-                        </Link>
-                      </div>
-                    </div>
+                    <CorregirCorreoSinVerificar
+                      correoActual={formData.customerEmail || session?.user?.email || ''}
+                      variante="checkout"
+                      destino="/checkout"
+                      onActualizado={(nuevo) => setFormData((prev) => ({ ...prev, customerEmail: nuevo }))}
+                    />
                   </div>
                 )}
 

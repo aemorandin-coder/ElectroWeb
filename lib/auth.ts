@@ -298,10 +298,12 @@ export const authOptions: NextAuthOptions = {
         // Token vacío = sesión inválida: NextAuth la cierra en el próximo pedido
         if (!(await sesionValida(token))) return {} as unknown as JWT;
         // C-255: la cuenta se activa desde el correo, muchas veces en otro navegador (el del teléfono): la sesión abierta
-        // desde el registro se entera en el próximo pedido y el checkout ya no la frena. Solo clientes, y mientras no esté activado
+        // desde el registro se entera en el próximo pedido y el checkout ya no la frena. Solo clientes, y mientras no esté activado.
+        // G-81: también sincroniza el correo si el cliente o el equipo lo corrigió mientras seguía sin verificar.
         if (token.emailVerified === false && token.userType === 'customer') {
-          const fila = await prisma.user.findUnique({ where: { id: token.id as string }, select: { emailVerified: true } });
+          const fila = await prisma.user.findUnique({ where: { id: token.id as string }, select: { emailVerified: true, email: true } });
           if (fila?.emailVerified) token.emailVerified = true;
+          if (fila?.email && fila.email !== token.email) token.email = fila.email;
         }
       }
 
@@ -322,6 +324,7 @@ export const authOptions: NextAuthOptions = {
         });
 
         if (dbUser) {
+          if (dbUser.email) token.email = dbUser.email;
           token.name = dbUser.name;
           token.image = dbUser.image;
           token.role = dbUser.role;
@@ -344,6 +347,7 @@ export const authOptions: NextAuthOptions = {
       }
       if (session.user) {
         session.user.id = token.id;
+        if (typeof token.email === 'string') session.user.email = token.email;
         session.user.role = token.role;
         session.user.permissions = token.permissions;
         session.user.userType = token.userType;

@@ -21,6 +21,7 @@ import {
   IconoCalendario, IconoCarrito, IconoChat, IconoCheck, IconoClientes, IconoCompartir, IconoCorreo, IconoCupon,
   IconoEstrella, IconoRegalo, IconoVerificado, type IconType,
 } from '@/components/iconos';
+import CorregirCorreoSinVerificar from '@/components/auth/CorregirCorreoSinVerificar';
 import AmigosInvitados from '@/components/sorteo/AmigosInvitados';
 import Aparece from '@/components/sorteo/Aparece';
 import CompartirEnlace from '@/components/sorteo/CompartirEnlace';
@@ -122,7 +123,7 @@ export interface DatosComoParticipar {
   tope: number;
   resultadoEl: Date;
   /** null sin sesión */
-  cuenta: { correoActivo: boolean } | null;
+  cuenta: { correoActivo: boolean; correo?: string | null } | null;
   /** Su enlace para invitar (con el dominio) y el mensaje para WhatsApp */
   enlace: string | null;
   mensaje: string;
@@ -174,13 +175,21 @@ export default function ComoParticipar({ minimo, tope, resultadoEl, cuenta, enla
                       <Titulo linea="Con ella sumas y sigues tus boletos aquí.">Ya tienes tu cuenta</Titulo>
                     </div>
                     {!cuenta.correoActivo && (
-                      <p className={`mt-4 flex items-start gap-3 rounded-xl border p-3 text-sm ${avisoAccion}`}>
-                        <IconoCorreo aria-hidden="true" />
-                        <span>
-                          Actívala con el enlace que te llegó al correo: la necesitas para comprar.{' '}
-                          <Link href="/customer/profile?tab=datos" className="font-semibold text-brand-700 underline underline-offset-2">¿No te llegó?</Link>
-                        </span>
-                      </p>
+                      cuenta.correo ? (
+                        <CorregirCorreoSinVerificar
+                          correoActual={cuenta.correo}
+                          variante="sorteo"
+                          destino="/sorteo"
+                        />
+                      ) : (
+                        <p className={`mt-4 flex items-start gap-3 rounded-xl border p-3 text-sm ${avisoAccion}`}>
+                          <IconoCorreo aria-hidden="true" />
+                          <span>
+                            Actívala con el enlace que te llegó al correo: la necesitas para comprar.{' '}
+                            <Link href="/customer/profile?tab=datos" className="font-semibold text-brand-700 underline underline-offset-2">¿No te llegó?</Link>
+                          </span>
+                        </p>
+                      )
                     )}
                   </>
                 ) : (

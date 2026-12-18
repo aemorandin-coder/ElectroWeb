@@ -1,9 +1,25 @@
 # Historial de subidas y detalle por tarea
 
-> **Registro, no lista de pendientes.** Todo lo de este archivo está en producción desde la fecha de su título (producción: versión `v1.0.0-rc.128`, comprobada el 17/12/2026).
+> **Registro, no lista de pendientes.** Todo lo de este archivo está en producción desde la fecha de su título (producción: versión `v1.0.0-rc.130`, comprobada el 18/12/2026).
 > Lo que falta por subir y por hacer está en [`SIGUIENTE.md`](./SIGUIENTE.md). Cómo se sube y cómo se prueba, en [`OPERACION.md`](./OPERACION.md). El plan completo, en [`PLAN.md`](./PLAN.md).
 > Cada bloque conserva el SQL que se aplicó y las pruebas que se dieron entonces: sirven para repetir una comprobación o para saber qué cambió en la base. Lo más nuevo va arriba.
 > De antes del 29/09 no hay bloque aquí: el detalle está en el `estado/C-XX.md` de cada tarea.
+
+
+## 18/12 · G-81 (y G-80b): Registro sin errores de correo y corrección de correo sin verificar (de rc.128/rc.129 a `v1.0.0-rc.130`)
+Subida a producción por SSH (`ssh electroshop`, `git pull --ff-only` y `bash scripts/deploy.sh --sin-pull` en `3 m 44 s`, sin cambios de base de datos, variables de entorno ni crons). Comprobada en el servidor y desde fuera el 18/12/2026 (`99340e4c`, `git describe --tags` `v1.0.0-rc.130`, PM2 `electroshop` `online` en `.next-b` sobre `127.0.0.1:3000` sin errores nuevos de aplicación, `https://electroshopve.com/` `200`, `/registro` `200` sirviendo `Repite tu correo`, `/sorteo` `200`, `/api/sorteo/en-vivo` `200` con `totalParticipantes <= totalBoletos`, `POST /api/auth/correct-email` sin sesión `401` y con `Origin` ajeno `403`, y guarda de versión C-203 `204`).
+
+**Falta que el equipo lo confirme** (`SIGUIENTE.md`, "Por confirmar de rc.130"): revisar `/registro` (campo **Repite tu correo** y pantalla inmediata **Activa tu correo**) y el botón **Corregir correo** en línea desde Mi perfil, `/sorteo` y `/checkout` en escritorio y teléfono (`360 px`), y opcionalmente cargar `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env` para prender **Continuar con Google**.
+
+### El bloque que se subió: `v1.0.0-rc.130` (G-81) + `v1.0.0-rc.129` (G-80b)
+- **Commits:** `2b67edd3` (`G-80b`, `v1.0.0-rc.129`) y `99340e4c` (merge de `gemini/G-81` `[24502258, 6ded8a48]`, etiqueta `v1.0.0-rc.130`).
+- **G-80b · Conteo exacto de participantes con boleto (`Marketing 1.32.1`):** `contarParticipantesConBoleto()` en `lib/sorteo/servidor.ts` y `app/api/admin/sorteo/route.ts` para contar solo personas únicas con al menos 1 boleto en la tómbola.
+- **G-81 · Registro sin errores y corrección de correo sin verificar (`Carrito, checkout y cuenta del cliente 1.16.0`, `Marketing 1.32.2`, `Marco del panel 1.24.5`):**
+  - `/registro` (`RegistroCliente.tsx`, `lib/validations/registro.ts`, `BotonGoogle.tsx`): campo **"Repite tu correo"** con validación en vivo, lista ampliada de typos de dominio, nota breve bajo Google y pantalla inmediata **"Activa tu correo"** con edición en línea antes de navegar.
+  - `POST /api/auth/correct-email` (`app/api/auth/correct-email/route.ts`, `lib/auth.ts`, `resend-verification/route.ts`): corrección atómica exclusiva para clientes con correo sin verificar, validación de `Origin`, tope `3/hora` (+ respaldo en BD), invalidación de enlaces anteriores, reenvío automático con `destino` e `invitadoAlSorteo`, y sincronización inmediata de `session.user.email`.
+  - `CorregirCorreoSinVerificar.tsx` integrado en `/registro`, Mi perfil (`DatosPersonales.tsx`, con píldora `Sin verificar` arriba junto a la etiqueta), `/checkout` y `/sorteo` (abierto y entre el cierre y el Live).
+- **SQL aplicado:** ninguno.
+- **Vuelta atrás** (si hiciera falta, en la terminal del servidor): `cd /var/www/electroshopve && git reset --hard v1.0.0-rc.128 && npm install && bash scripts/deploy.sh --sin-pull`.
 
 
 ## 17/12 · G-80: Escenario En Vivo en `/sorteo`, Semáforo Pre-Sorteo, Acta verificable SHA-256 y Reel "Faltan 3 días" (de rc.127 a `v1.0.0-rc.128`)

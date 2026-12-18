@@ -9,7 +9,15 @@ import { adminSecondaryButton } from '@/lib/admin-ui';
  * "Continuar con Google" (C-85). Solo se pinta si el servidor dice que Google está configurado.
  * `destino` ya viene validado con rutaInternaSegura.
  */
-export default function BotonGoogle({ destino, deshabilitado = false }: { destino: string; deshabilitado?: boolean }) {
+export default function BotonGoogle({
+  destino,
+  deshabilitado = false,
+  nota,
+}: {
+  destino: string;
+  deshabilitado?: boolean;
+  nota?: string;
+}) {
   const [saliendo, setSaliendo] = useState(false);
 
   return (
@@ -31,6 +39,7 @@ export default function BotonGoogle({ destino, deshabilitado = false }: { destin
         )}
         Continuar con Google
       </button>
+      {nota && <p className="mt-1.5 text-center text-xs text-muted">{nota}</p>}
       <div className="my-5 flex items-center gap-3" aria-hidden="true">
         <span className="h-px flex-1 bg-line" />
         <span className="text-xs font-medium text-muted">o con tu correo</span>
